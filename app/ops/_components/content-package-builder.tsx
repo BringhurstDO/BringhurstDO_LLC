@@ -3329,6 +3329,14 @@ export function ContentPackageBuilder({
         </div>
       </section>
 
+      <div className={isCreateFocus ? "order-3" : ""}>
+        <StudioWeekImport
+          publicationTargets={publicationTargets}
+          records={records}
+          persist={persistRecords}
+        />
+      </div>
+
       {!isCreateFocus ? (
       <>
       <section className="min-w-0 rounded-lg border border-slate-200 bg-white shadow-sm">
@@ -3551,12 +3559,6 @@ export function ContentPackageBuilder({
           ) : null}
         </div>
       </section>
-
-      <StudioWeekImport
-        publicationTargets={publicationTargets}
-        records={records}
-        persist={persistRecords}
-      />
 
       <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 p-5">

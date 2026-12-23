@@ -547,7 +547,8 @@ sys.stdout.buffer.write(b.getvalue())`],{input:JSON.stringify({...fixture,...upd
   await flow.screenshot({path:dir+"/approve-week.png",fullPage:true});
   // Phase 10: the approved week enters Ops as approved autopublish drafts, once, and only unaltered.
   await page.setViewportSize({width:1300,height:900});
-  await page.goto(origin+"editor-test.html#saved");
+  // Production's /ops/content/new renders the builder in create focus.
+  await page.goto(origin+"editor-test.html");
   const weekInput=page.getByLabel("Approved-week file");
   const weekBytes=Buffer.from(JSON.stringify(approvedFile));
   await weekInput.setInputFiles({name:"week.approved.json",mimeType:"application/json",buffer:weekBytes});
