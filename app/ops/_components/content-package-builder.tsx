@@ -59,6 +59,10 @@ import {
   DEFAULT_PACKAGE_OPERATOR_NOTES,
   sanitizePublishableBody,
 } from "@/lib/ops/publishable-copy";
+import { brands, currentPackages, opsHistoryKey } from "@/lib/ops/studio-reserve";
+import { decision, library } from "@/lib/ops/studio-library";
+import { SavedStudioMedia, StudioCaption } from "./studio-caption";
+import { StudioWeekImport } from "./studio-week-import";
 import { collectMetadataOnlyIssues } from "@/lib/ops/safety";
 import {
   collectRememberedSocialMentions,
@@ -162,7 +166,7 @@ type ContentPackageBuilderProps = {
   storageMode: Extract<OpsStorageMode, "database" | "local-browser">;
 };
 
-const storageKey = "bringhurstdo.ops.contentPackages.v1";
+const storageKey = opsHistoryKey;
 const maxPackageImportBytes = 200_000;
 
 const sourceUpdateTypes: SourceUpdateType[] = [
@@ -1115,6 +1119,7 @@ export function ContentPackageBuilder({
   const isCreateFocus = focus === "create";
   const [primaryProjectId, setPrimaryProjectId] =
     useState<OpsProjectId>("syncsoap");
+  const [studioRef,setStudioRef] = useState<SourceUpdate["studioRef"]>();
   const [sourceTitle, setSourceTitle] = useState("");
   const [sourceType, setSourceType] =
     useState<SourceUpdateType>("product-update");
@@ -2142,7 +2147,24 @@ export function ContentPackageBuilder({
     const contentPackageId = `content-package-${packageSlug}-${idSuffix}`;
     const createdAt = new Date().toISOString();
     const capturedAt = currentCaptureDate();
+    if (studioRef && (studioRef.project !== primaryProjectId || scheduledFor || autopublishEnabled || packageSocialImage)) {
+      setSaveIssues(["Keep Studio drafts unscheduled with their original brand and local media."]);
+      return;
+    }
+    if (studioRef) {
+      try {
+        const {packages}=await library();
+        const pkg=currentPackages(packages).find(p=>p.digest===studioRef.digest);
+        const draft=pkg?.drafts.find(d=>d.id===studioRef.id);
+        if (!pkg || !draft || decision(pkg,draft).choice!=="Keep" ||
+          (pkg.campaign && selectedTargets.some(t=>t.platform.toLowerCase()!==draft.id))) throw Error();
+      } catch {
+        setSaveIssues(["Check the latest kept Studio draft and select only its intended platform."]);
+        return;
+      }
+    }
     const sourceUpdate: SourceUpdate = {
+      ...(studioRef ? {studioRef} : {}),
       approvalRequired: true,
       createdAt,
       id: sourceUpdateId,
@@ -2905,6 +2927,7 @@ export function ContentPackageBuilder({
                 <input
                   type="date"
                   min={currentCaptureDate()}
+                  disabled={!!studioRef}
                   value={scheduledFor}
                   onChange={(event) => setScheduledFor(event.target.value)}
                   className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
@@ -2937,6 +2960,7 @@ export function ContentPackageBuilder({
             <label className="flex items-start gap-3 border-l-4 border-violet-400 bg-violet-50 p-4 text-sm text-violet-950">
               <input
                 type="checkbox"
+                disabled={!!studioRef}
                 checked={autopublishEnabled}
                 onChange={(event) =>
                   setAutopublishEnabled(event.target.checked)
@@ -3059,6 +3083,36 @@ export function ContentPackageBuilder({
               className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
             />
           </label>
+
+          {isCreateFocus && process.env.NODE_ENV === "development" && storageMode === "local-browser" && (
+            <StudioCaption
+              apply={(title, body, brand, ref) => {
+                if ((sourceTitle || sourceSummary || sourceNotes || selectedTargetIds.length ||
+                  scheduledFor || autopublishEnabled || packageSocialImage || requiredHashtagText ||
+                  socialMentions.length || overlayHeadline || draftSlots.length) &&
+                  !window.confirm("Replace this draft and clear destinations, media and scheduling?")) return false;
+                const project=brands[brand].project;
+                setPrimaryProjectId(project);
+                setStudioRef(ref ? {...ref,project} : undefined);
+                setSourceTitle(title);
+                setSourceSummary(body);
+                setSourceNotes("");
+                setSourceDate(currentCaptureDate());
+                setSourceType("product-update");
+                setSelectedTargetIds([]);
+                setDraftSlots([]);
+                setScheduledFor("");
+                setAutopublishEnabled(false);
+                setPackageSocialImage("");
+                setRequiredHashtagText("");
+                setSocialMentions([]);
+                setOverlayHeadline("");
+                setSaveMessage("");
+                setSaveIssues([]);
+                return true;
+              }}
+            />
+          )}
 
           <label className="grid gap-2 text-sm font-semibold text-slate-700">
             {isCreateFocus ? "Post text" : "Source update summary"}
@@ -3255,7 +3309,7 @@ export function ContentPackageBuilder({
             />
           </label>
 
-          <OpsPackageSocialImagePanel
+          {!studioRef && <OpsPackageSocialImagePanel
             assetLocation={packageSocialImage}
             onChange={handlePackageSocialImageChange}
             projectId={primaryProjectId}
@@ -3271,7 +3325,7 @@ export function ContentPackageBuilder({
             onOverlayFormatChange={setOverlayFormat}
             onOverlayPresetChange={setOverlayPreset}
             onOverlayTextScaleChange={setOverlayTextScale}
-          />
+          />}
         </div>
       </section>
 
@@ -3497,6 +3551,12 @@ export function ContentPackageBuilder({
           ) : null}
         </div>
       </section>
+
+      <StudioWeekImport
+        publicationTargets={publicationTargets}
+        records={records}
+        persist={persistRecords}
+      />
 
       <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 p-5">
@@ -4204,6 +4264,8 @@ export function ContentPackageBuilder({
                   <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
                     {record.sourceUpdate.summary}
                   </p>
+                  {process.env.NODE_ENV==="development" && !storageIsDatabase && record.sourceUpdate.studioRef &&
+                    <SavedStudioMedia link={record.sourceUpdate.studioRef}/>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button

@@ -1,0 +1,7 @@
+---
+description: BringhurstDO Studio continuity for local marketing development
+globs: app/ops/**,lib/ops/studio-*,scripts/*studio*,docs/ops-studio-review.md
+alwaysApply: false
+---
+
+Read docs/CURSOR_HANDOFF.md before continuing Studio work. Preserve uncommitted and untracked work. Use only public-safe synthetic fixtures. Keep rehearsals disconnected from live publishing and production storage. Never call external AI with internal or clinical data.

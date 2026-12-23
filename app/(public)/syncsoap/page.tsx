@@ -24,6 +24,20 @@ export default function SyncSoapPage() {
           <SyncSoapHeroCarousel />
         </div>
       </div>
+      <section className="border-b border-border/60 bg-primary/[0.04] px-4 py-6 sm:px-6">
+        <div className="mx-auto max-w-6xl space-y-2">
+          <h2 className="text-xl font-semibold">
+            SyncSOAP is becoming Themela Health
+          </h2>
+          <p className="max-w-3xl leading-relaxed text-muted-foreground">
+            Oxytocin, a hormone associated with human bonding, inspired the
+            design. Our new name reflects the same idea. We want to help you
+            stay grounded in the conversation with your patient. With less
+            attention on the note, you have more room to listen, ask one more
+            question, and build trust.
+          </p>
+        </div>
+      </section>
       <ProductStoryLayout
         heroHeadline="The visit, already in the note."
         heroSubheadline="SyncSOAP drafts the SOAP note from the encounter. You review it, then take it to the chart."

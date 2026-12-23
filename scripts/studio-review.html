@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Studio review · BringhurstDO Ops</title>
+<style>
+*{box-sizing:border-box}body{background:#eef5f7;color:#102d42;margin:0;font:16px/1.5 system-ui}header{background:#0b293f;color:white;padding:24px max(5vw, (100vw - 1060px)/2)}small{font-weight:700;letter-spacing:.12em;color:#71e1d3}h1,h2,p{margin:6px 0}main{max-width:1100px;padding:20px;margin:auto}article{background:white;padding:24px;border-radius:18px;display:grid;grid-template-columns:minmax(0,350px) minmax(0,1fr);gap:28px;margin:16px 0;box-shadow:0 3px 10px #1234}figure{margin:0}img,video{width:100%;border-radius:12px;aspect-ratio:4/5;background:#123047}figcaption,aside{font-size:14px;color:#426074}textarea,input{display:block;width:100%;padding:12px;font:inherit;border:1px solid #aec6cd;border-radius:8px;margin:6px 0 14px}button,select{font:inherit;font-size:14px;padding:10px;background:white;border:1px solid #b2cbd3;border-radius:8px;cursor:pointer;margin:4px 6px 4px 0}button[aria-pressed=true],button.primary{background:#006960;color:white}button:disabled{opacity:.5;cursor:default}b{color:#006960}nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#status{margin-left:auto}label{font-size:14px;font-weight:600}textarea,input{font-weight:400;font-size:16px}article[hidden]{display:none}@media(max-width:720px){article{grid-template-columns:1fr;padding:16px}figure{max-width:340px;margin:auto}main{padding:12px}}
+</style>
+<header><small>BRINGHURSTDO OPS　 /　 STUDIO REVIEW</small><h1>Themela Health</h1><p id="info"></p></header>
+<main><nav><select aria-label="Filter drafts" id="filter"><option>All drafts</option><option>Draft</option><option>Keep</option><option>Revise</option><option>Skip</option></select><strong id="progress"></strong><span id="status"></span></nav>
+<p id="diff"></p><aside>Check clinical meaning, public claims, availability, rights and alt text. Keep marks copy for editing only. No account, approval or schedule is attached. Notes stay in this browser.</aside>
+<div id="list"></div></main>
+<template id="card"><article><figure><div></div><nav></nav><figcaption></figcaption></figure><section>
+<b></b><h2></h2><label>Caption<textarea rows="6" maxlength="5000"></textarea></label>
+<label>Revision note<input placeholder="What should Studio change?"></label>
+<nav></nav><p><button class="primary">Download caption for Ops</button></p><aside>Caption only · Media remains in this review.</aside>
+</section></article></template>
+<script>
+const [m,key,prior,changes]=/*DATA*/;
+const el=id=>document.getElementById(id);
+el('info').textContent=m.packageId+'  /  Revision '+m.revision+'  ·  '+m.drafts.length+' drafts  ·  '+m.assets.length+' assets  ·  Unscheduled';
+el('diff').textContent=prior?'Compared with r'+prior+' — '+(changes.join(', ')||'No content changes'):'';
+const storage='ops-studio-'+key;
+let state=[];
+try {state=JSON.parse(localStorage.getItem(storage)||'[]')}catch{}
+function refresh(){
+ const cards=[...document.querySelectorAll('article')];
+ cards.forEach((c,i)=>c.hidden=el('filter').selectedIndex>0&&el('filter').value!==state[i].choice);
+ el('progress').textContent=state.filter(v=>v.choice!=='Draft').length+' of '+m.drafts.length+' reviewed';
+}
+el('filter').onchange=refresh;
+m.drafts.forEach((d,i)=>{
+ const s=state[i]??={choice:'Draft',body:d.body,note:''};
+ const card=el('card').content.firstElementChild.cloneNode(true);
+ const q=sel=>card.querySelector(sel);
+ const format=d.media.length>1?'Carousel':!d.media.length?'Text only':m.assets.find(a=>a.id===d.media[0]).mime==='video/mp4'?'Video':'Graphic';
+ q('h2').textContent=(i+1)+'  /  '+d.id+' · '+format;
+ function show(j){
+  const a=m.assets.find(a=>a.id===d.media[j]);
+  const media=document.createElement(a.mime==='video/mp4'?'video':'img');
+  media.src=a.file;
+  media.alt=a.alt;
+  media.setAttribute('aria-label',a.alt);
+  if(media.tagName==='VIDEO'){media.controls=true;media.muted=true;media.playsInline=true}
+  q('figure div').replaceChildren(media);
+  q('figcaption').textContent=a.file+' · '+a.width+' × '+a.height+' — '+a.alt;
+  [...q('figure nav').children].forEach((b,k)=>b.ariaPressed=String(k===j));
+ }
+ if(d.media.length>1)d.media.forEach((_,j)=>{
+  const b=document.createElement('button');b.textContent=j+1;b.onclick=()=>show(j);q('figure nav').append(b);
+ });
+ if(d.media.length)show(0);else q('figure').textContent='No media attached';
+ const save=q('.primary');
+ function render(){
+  q('b').textContent='Draft  ·  '+(s.choice==='Draft'?'Awaiting review':s.choice);
+  save.disabled=s.choice!=='Keep'||!s.body.trim();
+  for(const b of q('section nav').children)b.ariaPressed=String(s.choice===b.textContent);
+ }
+ function update(choice){
+  s.choice=choice;render();refresh();
+  try{localStorage.setItem(storage,JSON.stringify(state));el('status').textContent='Saved in this browser'}
+  catch{el('status').textContent='Storage unavailable · session only'}
+ }
+ for(const choice of ['Keep','Revise','Skip','Draft']){
+  const b=document.createElement('button');b.textContent=choice;b.onclick=()=>update(choice);q('section nav').append(b);
+ }
+ q('textarea').value=s.body;q('textarea').oninput=e=>{s.body=e.target.value;update('Draft')};
+ q('input').value=s.note;q('input').oninput=e=>{s.note=e.target.value;update('Revise')};
+ save.onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify({brand:m.brand,packageId:m.packageId,revision:m.revision,id:d.id,body:s.body})],{type:'application/json'}));
+  link.download=m.packageId+'-r'+m.revision+'-'+d.id+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+ };
+ render();el('list').append(card);
+});
+refresh();
+</script></html>

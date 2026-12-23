@@ -162,7 +162,7 @@ function applyAutopublishResult(
   );
 }
 
-function isEligibleDraft(
+export function isEligibleDraft(
   record: OpsContentPackageRecord,
   draft: PlatformDraft,
   runDate: string,

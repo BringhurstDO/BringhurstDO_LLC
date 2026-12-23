@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "brand": "themela-health",
+  "topic": "Reading a medication timeline",
+  "category": "education",
+  "publicSummary": "Taking a medication, having taken it in the past and being advised to start it describe three different situations. Check the verb and the timing when reviewing a draft.",
+  "audience": "Outpatient clinicians",
+  "suggestedAssets": ["linkedin-post", "educational-carousel"],
+  "claimRestrictions": ["No quantified accuracy claims", "No clinical outcome claims"],
+  "approvalRequired": true
+}

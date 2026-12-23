@@ -20,6 +20,7 @@ import { OpsDataLegend } from "@/app/ops/_components/ops-data-status";
 const navItems = [
   { href: "/ops", label: "Overview", icon: Home },
   { href: "/ops/content", label: "Content", icon: Megaphone },
+  ...(process.env.NODE_ENV === "development" ? [{ href: "/ops/studio", label: "Studio", icon: FolderKanban }] : []),
   { href: "/ops/metrics", label: "Metrics", icon: TrendingUp },
   { href: "/ops/accounts", label: "Accounts", icon: NotebookTabs },
   { href: "/ops/reports", label: "Reports", icon: FileText },

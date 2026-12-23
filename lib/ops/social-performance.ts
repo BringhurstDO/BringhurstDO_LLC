@@ -234,7 +234,7 @@ function parseCalendarDate(value: string): { day: number; month: number; year: n
   };
 }
 
-function addCalendarDays(ymd: string, days: number): string {
+export function addCalendarDays(ymd: string, days: number): string {
   const parsed = parseCalendarDate(ymd);
   if (!parsed) {
     return ymd;

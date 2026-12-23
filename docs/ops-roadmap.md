@@ -1,5 +1,7 @@
 # BringhurstDO Ops Roadmap
 
+For the separate marketing expansion, see the [12-phase Marketing Studio roadmap](ops-marketing-roadmap.md). The phase numbers below apply to the original Ops console.
+
 Living roadmap for the private Ops console. Use this when pivoting tools (e.g.
 Cursor → Codex) so the next agent understands **what shipped**, **what is in
 progress**, and **what is intentionally deferred**.

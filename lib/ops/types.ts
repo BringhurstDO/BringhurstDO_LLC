@@ -332,6 +332,8 @@ export type SocialMetricPlaceholder = {
 };
 
 export type SourceUpdate = {
+  /** Browser-only Studio association. Never a publishable URL or approval. */
+  studioRef?: { digest: string; id: string; project: OpsProjectId };
   id: string;
   /**
    * Product/project the source update is about. Future sourceDate values are

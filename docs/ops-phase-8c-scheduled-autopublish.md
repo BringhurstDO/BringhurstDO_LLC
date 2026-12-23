@@ -92,7 +92,7 @@ X_ACCOUNTS=[{"accountId":"account-founder-x","label":"Kyle Bringhurst X"},{"acco
 
 ## Still Forbidden
 
-- Autopublish for Instagram or Facebook.
+- Instagram or Facebook autopublish outside weekly approval. The runner supports both. On 2026-12-23 the operator allowed them only for posts approved in the Studio's weekly approval and imported through Studio approved week (Marketing Phase 10).
 - Autopublish without per-draft opt-in.
 - Autopublish for non-approved drafts.
 - X direct-message scopes or DM access.

@@ -62,3 +62,5 @@ yarn-error.log*
 next-env.d.ts
 
 .vercel
+/.studio-review/
+/studio-intake/
