@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { studioCorsHeaders } from "@/lib/ops/studio-cors";
+
 import {
   createOpsAuthSessionValue,
   opsAuthSessionCookieName,
@@ -37,13 +39,16 @@ function resolveCanonicalOpsOrigin() {
   return null;
 }
 
-function unauthorized() {
+function unauthorized(request?: NextRequest) {
   return new NextResponse(null, {
     status: 401,
     headers: {
       "WWW-Authenticate": `Basic realm="${OPS_REALM}", charset="UTF-8"`,
       "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex, nofollow",
+      ...(request?.nextUrl.pathname === "/ops/api/studio/approved-week"
+        ? studioCorsHeaders(request.headers.get("origin"))
+        : {}),
     },
   });
 }
@@ -143,6 +148,17 @@ export async function middleware(request: NextRequest) {
     return nextAuthorizedResponse();
   }
 
+  // Local Studio sends an approved week with the Ops login. The browser preflight has no credentials.
+  if (pathname === "/ops/api/studio/approved-week" && request.method === "OPTIONS") {
+    return new NextResponse(null, {
+      status: 204,
+      headers: {
+        "Cache-Control": "no-store",
+        ...studioCorsHeaders(request.headers.get("origin")),
+      },
+    });
+  }
+
   if (OAUTH_CALLBACK_PATHS.has(pathname)) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "no-store");
@@ -155,7 +171,7 @@ export async function middleware(request: NextRequest) {
     process.env.OPS_BASIC_AUTH_PASSWORD_SHA256?.trim().toLowerCase();
 
   if (!configuredUsername || !configuredPasswordHash) {
-    return unauthorized();
+    return unauthorized(request);
   }
 
   const sessionValue = request.cookies.get(opsAuthSessionCookieName())?.value;
@@ -174,7 +190,7 @@ export async function middleware(request: NextRequest) {
     );
 
     if (!usernameMatches || !passwordMatches) {
-      return unauthorized();
+      return unauthorized(request);
     }
 
     return await attachSessionCookie(request, nextAuthorizedResponse());
@@ -184,7 +200,7 @@ export async function middleware(request: NextRequest) {
     return nextAuthorizedResponse();
   }
 
-  return unauthorized();
+  return unauthorized(request);
 }
 
 export const config = {

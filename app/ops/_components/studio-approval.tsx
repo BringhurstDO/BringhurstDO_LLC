@@ -30,6 +30,9 @@ export function WeekApproval({packages,refresh}:{packages:StudioPackage[];refres
   const [confirmed,setConfirmed]=useState(false);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
+  const [opsUser,setOpsUser]=useState("");
+  const [opsPassword,setOpsPassword]=useState("");
+  const [sendConfirmed,setSendConfirmed]=useState(false);
   const rows=weekRows(packages,week);
   const kept=keptSources(packages);
   const active=validSlots(entries,kept);
@@ -86,6 +89,27 @@ export function WeekApproval({packages,refresh}:{packages:StudioPackage[];refres
       setMessage("Skipped. Its slot stays open for another idea.");
     }catch{setMessage("Reload to check the latest review.")}
   }
+  async function sendWeek(){
+    if(!approved.length||!sendConfirmed||busy||!opsUser.trim()||!opsPassword)return;
+    setBusy(true);
+    try{
+      const payload=await approvedWeek(week,approved.map(p=>p.slot!),kept);
+      const response=await fetch("https://www.bringhurstdo.com/ops/api/studio/approved-week",{
+        method:"POST",
+        headers:{"content-type":"application/json",authorization:"Basic "+btoa(opsUser.trim()+":"+opsPassword)},
+        body:JSON.stringify(payload),
+      });
+      const result=await response.json() as {scheduled?:number;skipped?:number;error?:string;issues?:string[]};
+      if(!response.ok)throw Error([result.error,...(result.issues??[])].filter(Boolean).join(" "));
+      setMessage(result.scheduled
+        ? result.scheduled+" approved post"+(result.scheduled===1?"":"s")+" scheduled in Ops."
+        : "Already imported. Nothing new was scheduled.");
+    }catch(error){
+      setMessage(error instanceof Error?error.message:"Ops did not accept the approved week.");
+    }finally{
+      setBusy(false);setOpsPassword("");setSendConfirmed(false);
+    }
+  }
   async function exportWeek(){
     const payload=await approvedWeek(week,approved.map(p=>p.slot!),kept);
     const link=document.createElement("a");
@@ -124,6 +148,13 @@ export function WeekApproval({packages,refresh}:{packages:StudioPackage[];refres
     <label><input type="checkbox" checked={confirmed} disabled={!ready.length} onChange={e=>setConfirmed(e.target.checked)}/> I read every included caption and its media, and checked clinical wording, product status, rights and times.</label>
     <button className={styles.create} disabled={!confirmed||busy||!ready.length} onClick={approve}>Approve {ready.length} for this week</button>
     <button disabled={!approved.length} onClick={exportWeek}>Download approved week</button>
+    {!!approved.length&&<div>
+      <p>Send this approved week to production Ops. Use the same username and password as the Ops login. The password is not saved.</p>
+      <label>Ops username <input autoComplete="username" value={opsUser} onChange={e=>setOpsUser(e.target.value)}/></label>
+      <label>Ops password <input type="password" autoComplete="current-password" value={opsPassword} onChange={e=>setOpsPassword(e.target.value)}/></label>
+      <label><input type="checkbox" checked={sendConfirmed} onChange={e=>setSendConfirmed(e.target.checked)}/> These {approved.length} posts will publish automatically at the approved times unless I unapprove or delete them in Ops.</label>
+      <button disabled={!sendConfirmed||busy||!opsUser.trim()||!opsPassword} onClick={sendWeek}>Send approved week to Ops</button>
+    </div>}
     <p role="status">{message}</p>
   </div>;
 }

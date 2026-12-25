@@ -3,6 +3,8 @@ import {isEligibleDraft} from "../lib/ops/autopublish-runner";
 import {opsDashboardData} from "../lib/ops/mock-data";
 import {validateOpsContentPackageRecords} from "../lib/ops/persistence-validation";
 import {collectMetadataOnlyIssues} from "../lib/ops/safety";
+import {mergeStudioRecords,planStudioImport} from "../lib/ops/studio-import";
+import {studioCorsHeaders} from "../lib/ops/studio-cors";
 import {approvalDigest,approvedWeekSchema,importConflicts,verifyApprovedWeek,weekRecords,zonedIso,type ApprovedPost,type ApprovedWeek} from "../lib/ops/studio-week";
 
 // Phase 10 bridge, against fixtures only: no database, provider, upload or network call.
@@ -75,6 +77,15 @@ async function check(){
   assert.deepEqual(importConflicts({...week,posts:[edited]},records),["conflict"]);
   const archived=records.map(r=>({...r,platformDrafts:r.platformDrafts.map(d=>({...d,status:"archived" as const}))}));
   assert.deepEqual(importConflicts({...week,posts:[edited]},archived),[""]);
+  const fresh=await planStudioImport(week,[],now);
+  assert(fresh.ok&&fresh.week.posts.length===2);
+  const again=await planStudioImport(week,records,now);
+  assert(again.ok&&again.week.posts.length===0&&again.skipped===2);
+  const blocked=await planStudioImport({...week,posts:[edited]},records,now);
+  assert(!blocked.ok&&blocked.status===409);
+  assert.equal(mergeStudioRecords(records,records.slice(0,1)).length,records.length);
+  assert.equal(studioCorsHeaders("https://evil.example")["Access-Control-Allow-Origin"],undefined);
+  assert.equal(studioCorsHeaders("http://127.0.0.1:3002")["Access-Control-Allow-Origin"],"http://127.0.0.1:3002");
   console.log("Approved-week bridge checks passed for integrity, refusal cases, Ops record validity, runner eligibility, cancellation and idempotent import.");
 }
 void check();
