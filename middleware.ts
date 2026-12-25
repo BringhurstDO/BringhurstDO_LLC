@@ -124,13 +124,23 @@ function nextAuthorizedResponse() {
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  const canonicalOrigin = resolveCanonicalOpsOrigin();
+  // Local development keeps production OAuth redirect URIs in .env.local.
+  const canonicalOrigin =
+    process.env.NODE_ENV === "development" ? null : resolveCanonicalOpsOrigin();
   if (canonicalOrigin && request.nextUrl.origin !== canonicalOrigin) {
     const target = new URL(request.url);
     const canonical = new URL(canonicalOrigin);
     target.protocol = canonical.protocol;
     target.host = canonical.host;
     return NextResponse.redirect(target, 308);
+  }
+
+  // The Studio is development-only browser storage; production returns 404 for it.
+  if (
+    process.env.NODE_ENV === "development" &&
+    (pathname === "/ops/studio" || pathname.startsWith("/ops/studio/"))
+  ) {
+    return nextAuthorizedResponse();
   }
 
   if (OAUTH_CALLBACK_PATHS.has(pathname)) {

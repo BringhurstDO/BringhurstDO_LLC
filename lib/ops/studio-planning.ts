@@ -10,9 +10,14 @@ export function publicCopy(value:string) {
 export const inDevelopment=/\b(?:building|exploring|refin\w*|in development|testing)\b/i;
 // Shared by hand-written and generated copy. Unshipped work, and the review
 // features still being refined, must be described as in progress.
-export function claimIssue(body:string,status?:"shipped"|"in-development"|"exploring"){
+// The December 2026 rename announcement is the only Themela draft that may name SyncSOAP.
+export const renameAnnouncementKey=comparable("We are building Themela Health so clinicians can stay with the conversation and review a structured SOAP draft afterward. Clinical judgment stays with the clinician.");
+export function claimIssue(body:string,status?:"shipped"|"in-development"|"exploring",allowLegacyName=false){
   if(!publicCopy(body)||!comparable(body))return "Check for empty or sensitive text.";
-  if(/\b(?:syncsoap|guarantee\w*|clinically proven|available now|now available|sign up|saves? (?:time|hours|minutes)|eliminates? errors?|accura\w*|error.free|catch(?:es)? every)\b|https?:|www\.|[@#]|%/i.test(body))
+  const banned=allowLegacyName
+    ?/\b(?:guarantee\w*|clinically proven|available now|now available|sign up|saves? (?:time|hours|minutes)|eliminates? errors?|accura\w*|error.free|catch(?:es)? every)\b|https?:|www\.|[@#]|%/i
+    :/\b(?:syncsoap|guarantee\w*|clinically proven|available now|now available|sign up|saves? (?:time|hours|minutes)|eliminates? errors?|accura\w*|error.free|catch(?:es)? every)\b|https?:|www\.|[@#]|%/i;
+  if(banned.test(body))
     return "Remove legacy branding, links, tags or unsupported claims.";
   if(((status&&status!=="shipped")||/\b(?:highlight\w*|flags?|speaker distinction|voice distinction)\b/i.test(body))&&!inDevelopment.test(body))
     return "Describe unfinished work as still in development.";

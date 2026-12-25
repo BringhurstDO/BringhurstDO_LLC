@@ -21,6 +21,8 @@ async function check(){
   const week:ApprovedWeek={version:2,kind:"approved-week",brand:"themela-health",week:"2027-01-11",posts:[text,visual]};
   assert(approvedWeekSchema.safeParse(week).success);
   assert.deepEqual(await verifyApprovedWeek(week,now),[[],[]]);
+  const rename=await post({caption:"We are moving away from SyncSOAP to Themela Health.",legacyName:true});
+  assert.deepEqual(await verifyApprovedWeek({...week,posts:[rename]},now),[[]]);
 
   // Anything that changed after approval, or that the runner would mishandle, is refused.
   const rejected:[string,ApprovedPost][]=[
@@ -32,6 +34,8 @@ async function check(){
     ["instagram text",await post({platform:"Instagram"})],
     ["long X",await post({platform:"X",caption:"A clinician reads the verb. ".repeat(12)})],
     ["claim",await post({caption:"Themela is 99% accurate."})],
+    ["legacy name",await post({caption:"We are moving away from SyncSOAP."})],
+    ["legacy flag removed",{...await post({caption:"We are moving away from SyncSOAP.",legacyName:true}),legacyName:undefined}],
     ["unqualified feature",await post({caption:"Highlights catch contradictory statements."})],
     ["link",await post({caption:"Read more at https://example.com"})],
   ];

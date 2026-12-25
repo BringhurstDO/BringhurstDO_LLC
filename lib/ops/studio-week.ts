@@ -34,6 +34,7 @@ const mediaSchema=z.object({
 const postSchema=z.object({
   platform:z.enum(platforms),when:z.string().datetime(),caption:z.string().trim().min(1).max(5000),
   approval:z.string().regex(/^[a-f0-9]{64}$/),approvedAt:z.string().datetime(),media:z.array(mediaSchema).max(10),
+  legacyName:z.literal(true).optional(),
 }).strict();
 export const approvedWeekSchema=z.object({
   version:z.literal(2),kind:z.literal("approved-week"),brand:z.literal("themela-health"),
@@ -47,9 +48,9 @@ async function sha256(bytes:Uint8Array){
   return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
 }
 // The approval covers exactly what will be public. Any change produces a new digest.
-export function approvalDigest(post:Pick<ApprovedPost,"platform"|"when"|"caption"|"media">){
+export function approvalDigest(post:Pick<ApprovedPost,"platform"|"when"|"caption"|"media"|"legacyName">){
   return sha256(new TextEncoder().encode(JSON.stringify(["themela-health",post.platform,post.when,post.caption,
-    post.media.map(m=>[m.sha256,m.mime,m.alt,m.width,m.height])])));
+    post.media.map(m=>[m.sha256,m.mime,m.alt,m.width,m.height]),post.legacyName===true])));
 }
 export function decodeMedia(data:string){
   const binary=atob(data);
@@ -69,7 +70,7 @@ export async function verifyApprovedWeek(week:ApprovedWeek,now=Date.now()){
     if(post.media.length>1)issues.push("Carousels stay on the manual export path.");
     if(post.platform==="Instagram"&&!post.media.length)issues.push("Instagram needs media.");
     if(post.caption.length>limits[post.platform])issues.push("Too long for "+post.platform+".");
-    const claim=claimIssue(post.caption);
+    const claim=claimIssue(post.caption,undefined,post.legacyName===true);
     if(claim)issues.push(claim);
     if(sanitizePublishableBody(post.caption)!==post.caption.trim())issues.push("Publishing would alter this caption. Edit it in the Studio.");
     return issues;

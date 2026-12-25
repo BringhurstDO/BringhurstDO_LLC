@@ -1,6 +1,6 @@
 import {addCalendarDays,resolveOpsWeekBounds} from "./social-performance";
 import {OPS_SCHEDULE_BUCKETS,platformScheduleBucketId,scheduleBucketById} from "./platform-schedule-defaults";
-import {calendarPlan,claimIssue,offlineDraft,readHandoffs,type Angle,type Handoff} from "./studio-planning";
+import {calendarPlan,claimIssue,offlineDraft,readHandoffs,renameAnnouncementKey,type Angle,type Handoff} from "./studio-planning";
 import {campaignPackage,channels,comparable,currentPackages,overlap,type Channel} from "./studio-reserve";
 import {decision,library,reviewKey} from "./studio-library";
 import type {Slot,Source} from "./studio-rehearsal";
@@ -131,7 +131,9 @@ export async function approvedWeek(week:string,slots:Slot[],sources:Source[]):Pr
       if(!blob)throw Error("Missing media");
       return {sha256:asset.sha256,mime:asset.mime,alt:asset.alt,width:asset.width,height:asset.height,data:await base64(blob)};
     }));
-    const post={platform:slot.platform as ApprovedPost["platform"],when:slot.when,caption:source.review.body.trim(),media};
+    const legacyName=source.pkg.campaign?.planningKey===renameAnnouncementKey;
+    const post={platform:slot.platform as ApprovedPost["platform"],when:slot.when,caption:source.review.body.trim(),media,
+      ...(legacyName?{legacyName:true as const}:{})};
     return [{...post,approval:await approvalDigest(post),approvedAt:slot.approvedAt}];
   }))).flat().sort((a,b)=>a.when.localeCompare(b.when));
   return {version:2,kind:"approved-week",brand:"themela-health",week,posts};

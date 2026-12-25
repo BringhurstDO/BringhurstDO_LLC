@@ -16,6 +16,9 @@ async function check(){
     "internal only notes"])assert(claimIssue(text),text);
   assert(claimIssue("Themela reviews a visit.","in-development"));
   assert.equal(claimIssue("We are building a visit review.","in-development"),"");
+  assert(claimIssue("We are moving away from SyncSOAP."));
+  assert.equal(claimIssue("We are moving away from SyncSOAP.","shipped",true),"");
+  assert(claimIssue("We are moving away from SyncSOAP and it saves time.","shipped",true));
 
   // Lifecycle is derived, never stored twice.
   const manual=handoffSchema.parse(example);

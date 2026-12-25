@@ -1,5 +1,6 @@
 import {z} from "zod";
-import {publicCopy} from "./studio-planning";
+import {claimIssue,publicCopy,renameAnnouncementKey} from "./studio-planning";
+import {sanitizePublishableBody} from "./publishable-copy";
 import {channels,comparable,currentPackages,type Channel} from "./studio-reserve";
 import {decision,reviewKey,type Decision} from "./studio-library";
 import type {StudioPackage} from "./studio-package";
@@ -37,7 +38,11 @@ export function checks(source:Source,dest:Destination,slots:Slot[],now=Date.now(
   const errors:string[]=[];
   if(pkg.brand!=="themela-health"||review.choice!=="Keep")errors.push("Choose a kept Themela draft.");
   if(!publicCopy(review.body)||!comparable(review.body))errors.push("Review the caption for sensitive or unsupported language.");
-  if(/\b(?:SyncSOAP|syncsoap\.com)\b/i.test(review.body))errors.push("Check legacy branding and the current public destination.");
+  const legacyName=pkg.campaign?.planningKey===renameAnnouncementKey;
+  if(legacyName&&/\bsyncsoap\.com\b/i.test(review.body))errors.push("Check legacy branding and the current public destination.");
+  const claim=claimIssue(review.body,undefined,legacyName);
+  if(claim)errors.push(claim);
+  if(sanitizePublishableBody(review.body)!==review.body.trim())errors.push("Publishing would alter this caption. Remove extra spaces or template lines.");
   if(/https?:\/\//i.test(review.body)){
     const links=review.body.match(/https?:\/\/[^\s]+/gi)??[];
     if(links.some(url=>!/^https:\/\/(?:www\.)?themelahealth\.com(?:\/|$)/i.test(url.replace(/[.,!?)]*$/,""))))
