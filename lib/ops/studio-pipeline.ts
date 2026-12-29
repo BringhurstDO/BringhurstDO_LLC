@@ -1,6 +1,10 @@
+import {announcement} from "./studio-five";
+import {assembleReview} from "./studio-simulation";
+import type {Candidate} from "./studio-reserve";
+import {assess} from "./studio-opportunities";
 import {addCalendarDays,resolveOpsWeekBounds} from "./social-performance";
 import {OPS_SCHEDULE_BUCKETS,platformScheduleBucketId,scheduleBucketById} from "./platform-schedule-defaults";
-import {calendarPlan,claimIssue,offlineDraft,readHandoffs,renameAnnouncementKey,type Angle,type Handoff} from "./studio-planning";
+import {calendarPlan,claimIssue,readHandoffs,renameAnnouncementKey,type Angle,type Handoff} from "./studio-planning";
 import {campaignPackage,channels,comparable,currentPackages,overlap,type Channel} from "./studio-reserve";
 import {decision,library,reviewKey} from "./studio-library";
 import type {Slot,Source} from "./studio-rehearsal";
@@ -43,14 +47,19 @@ export function weeklyProposals({states,coverage,existing,thisWeek,target=3}:{
   const proposals:Proposal[]=[];
   const held:{item:Handoff;reason:string}[]=[];
   const bodies=[...existing];
-  for(const {item,key,state} of states){
+  const ranked=states.map(s=>({...s,assessment:assess(s.item,existing)}))
+    .sort((a,b)=>b.assessment.score-a.assessment.score);
+  for(const {item,key,state,assessment} of ranked){
     if(state!=="confirmed"||item.version!==2)continue;
+    if(assessment.reason||assessment.format!=="text"){
+      held.push({item,reason:assessment.reason||"Review library matches or download a Studio request."});
+      continue;
+    }
     const slot=plan.findIndex(p=>p.gaps.length);
     if(slot<0){held.push({item,reason:"No open slot in the next "+horizon+" weeks."});continue}
     const channel=handoffChannel(item);
     const angle=plan[slot].gaps[0];
-    let body="";
-    try{body=offlineDraft(item,angle,channel)}catch{held.push({item,reason:"Missing public text."});continue}
+    const body=item.publicSummary.trim();
     const issue=claimIssue(body,item.featureStatus)||(body.length>limits[channel]?"Too long for "+channel+".":"")||
       (bodies.some(other=>overlap(other,body)>=0.75)?"Too similar to an existing draft.":"");
     if(issue){held.push({item,reason:issue});continue}
@@ -79,14 +88,26 @@ export function themelaRows(packages:StudioPackage[]):Source[]{
 
 // Browser only. Idempotent: the library refuses a second draft for the same key,
 // including one created at the same moment in another tab.
-export async function draftWeek(intake:Handoff[]){
-  let {packages}=await library();
+export async function draftWeek(intake:Handoff[],history:Candidate[]=[] ){
+  let {packages,collections}=await library();
+  if(collections.some(p=>p.packageId===announcement))intake=intake.filter(i=>handoffKey(i)!==renameAnnouncementKey);
   const rows=themelaRows(packages);
   const coverage=rows.filter(r=>r.review.choice!=="Revise"&&r.review.choice!=="Skip").map(r=>({
     week:boardWeek(r.pkg,r.review.week),key:r.pkg.campaign?r.pkg.digest:r.key,angle:r.pkg.campaign?.angle,kept:r.review.choice==="Keep",
   }));
   const states=handoffStates(intake,readHandoffs(),readDismissed(),packages);
-  const {proposals,held}=weeklyProposals({states,coverage,existing:rows.map(r=>r.review.body),thisWeek:resolveOpsWeekBounds().weekStart});
+  const eligible=states.filter(s=>s.state==="confirmed"&&s.item.version===2);
+  const selection=await assembleReview(history,eligible.map(s=>s.item),packages);
+  // A returned ZIP already owns its review draft. Never clone it into a text campaign.
+  const chosen=new Set(selection.cards.filter(c=>c.pkg.campaign?.origin==="update").map(c=>c.pkg.campaign?.planningKey));
+  const {proposals,held}=weeklyProposals({states:eligible.filter(s=>chosen.has(s.key)),coverage,
+    existing:rows.map(r=>r.review.body),thisWeek:resolveOpsWeekBounds().weekStart});
+  for(const {item,key} of eligible){
+    if(chosen.has(key))continue;
+    const pick=selection.cards.find(c=>c.pkg.campaign?.planningKey===key);
+    const reason=selection.held.find(msg=>msg.startsWith(item.topic+" - "))?.slice(item.topic.length+3);
+    held.push({item,reason:reason??(pick?"Inspect matching media in Product updates.":"Awaiting a suitable opening.")});
+  }
   let drafted=0;
   for(const p of proposals){
     try{

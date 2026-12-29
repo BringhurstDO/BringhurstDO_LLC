@@ -1,3 +1,4 @@
+import {inventory} from "@/lib/ops/studio-drop";
 import Link from "next/link";
 import {
   Activity,
@@ -139,6 +140,7 @@ function formatRunTimestamp(value: string) {
 }
 
 export default async function OpsPage() {
+  const count=process.env.NODE_ENV==="development"?await inventory().then(rows=>rows.length).catch(()=>-1):0;
   const { accountRegistry, boundaries } = opsDashboardData;
   const { records, source } = await loadOpsContentRecords();
   const snapshot = buildContentWorkflowSnapshot(records, {
@@ -160,6 +162,9 @@ export default async function OpsPage() {
 
   return (
     <main className="min-h-dvh">
+      {count!==0&&<Link prefetch={false} className="block bg-teal-950 p-4 text-center text-white" href="/ops/studio">
+        Themela Health · {count<0?"Check local inbox":count+" Studio package"+(count===1?"":"s")+" received · Open review"}
+      </Link>}
       <section className="border-b border-slate-200 bg-white">
         <div className={`${opsShellClass} flex flex-col gap-6 py-6`}>
           <div>

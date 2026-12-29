@@ -2,10 +2,12 @@
 
 import {useEffect,useState} from "react";
 import {addCalendarDays,resolveOpsWeekBounds} from "@/lib/ops/social-performance";
+import {assess,mediaRequest,suggestions} from "@/lib/ops/studio-opportunities";
+import {offlineDraft,claimIssue} from "@/lib/ops/studio-planning";
 import {library} from "@/lib/ops/studio-library";
 import {campaignPackage,comparable,currentPackages} from "@/lib/ops/studio-reserve";
 import {ready,handoffStore,readHandoffs,type Handoff} from "@/lib/ops/studio-planning";
-import {dismissedStore,handoffKey,handoffStates,readDismissed} from "@/lib/ops/studio-pipeline";
+import {dismissedStore,handoffKey,handoffStates,readDismissed,themelaRows} from "@/lib/ops/studio-pipeline";
 import {pilotDigest} from "@/lib/ops/themela-month";
 import {briefs,compose,copyIssue,firstMonth as month,layouts,monthIssues,planningKey as key,readWorkingCopy,
   reviewSheet,revision,rewriteMonth,themes,workingCopyKey} from "@/lib/ops/themela-writing";
@@ -14,18 +16,52 @@ import styles from "./studio.module.css";
 import {Media} from "./studio-media";
 
 type Incoming={items:Handoff[];rejected:number};
-export function IncomingUpdates({intake,packages,held}:{intake:Incoming;packages:StudioPackage[];held:{item:Handoff;reason:string}[]}){
+export function IncomingUpdates({intake,packages,held,refresh}:{refresh:(items:StudioPackage[])=>void;intake:Incoming;packages:StudioPackage[];held:{item:Handoff;reason:string}[]}){
   const [confirmed,setConfirmed]=useState(()=>readHandoffs());
   const [dismissed,setDismissed]=useState(readDismissed);
   const [message,setMessage]=useState("");
-  const states=handoffStates(intake.items,confirmed,dismissed,packages);
+  const [requests,setRequests]=useState<Record<string,Awaited<ReturnType<typeof mediaRequest>>>>({});
+  useEffect(()=>{
+    let current=true;
+    const eligible=intake.items.filter(i=>!assess(i).reason&&assess(i).format!=="text");
+    Promise.all(eligible.map(async i=>[handoffKey(i),await mediaRequest(i)] as const))
+      .then(entries=>{if(current)setRequests(Object.fromEntries(entries))})
+      .catch(()=>{if(current)setMessage("Unable to prepare requests. Check this browser supports local hashing.")});
+    return ()=>{current=false};
+  },[intake.items]);
+  const existing=themelaRows(packages).map(r=>r.review.body);
+  const states=handoffStates(intake.items,confirmed,dismissed,packages).map(s=>{
+    const request=requests[s.key];
+    const returned=request&&packages.find(p=>p.packageId===request.requestId&&p.brand===s.item.brand);
+    return {...s,request,returned,assessment:assess(s.item,s.state==="confirmed"&&!returned?existing:[])};
+  }).sort((a,b)=>b.assessment.score-a.assessment.score);
+  function download(request:Awaited<ReturnType<typeof mediaRequest>>){
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(request,null,2)],{type:"application/json"}));
+    a.download=request.requestId+".json";
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+    setMessage("Request downloaded. Transfer it manually to Themela Studio.");
+  }
+  async function reuse(item:Handoff,match:ReturnType<typeof suggestions>[number]){
+    try{
+      const {platform}=assess(item);
+      const body=offlineDraft(item,"Education",platform);
+      const issue=claimIssue(body,item.featureStatus);
+      if(issue){setMessage(issue);return}
+      const entry=campaignPackage("themela-health",{title:item.topic,origin:"update",channels:[platform],
+        planningKey:handoffKey(item),parent:{digest:match.pkg.digest,id:match.draft.id}},[body],1,match.pkg);
+      refresh((await library(entry)).packages);
+      setMessage("Draft with linked media saved for next week. Review before approving.");
+    }catch{setMessage("Unable to add this draft. Refresh and check for a newer source or existing draft.")}
+  }
   const count=(state:string)=>states.filter(s=>s.state===state).length;
   function dismiss(key:string,undo=false){
     try{
       const next=undo?readDismissed().filter(k=>k!==key):[...new Set([...readDismissed(),key])];
       localStorage.setItem(dismissedStore,JSON.stringify(next));
       setDismissed(next);
-      setMessage(undo?"Restored. It will be drafted into the next open week.":"Dismissed. It will not be drafted.");
+      setMessage(undo?"Restored. Refresh to reevaluate.":"Dismissed. It will not be drafted.");
     }catch{setMessage("Could not save. Check browser storage.")}
   }
   function accept(item:Handoff){
@@ -40,14 +76,25 @@ export function IncomingUpdates({intake,packages,held}:{intake:Incoming;packages
   }
   return <div className={styles.reserve}>
     <h2>Themela Health handoffs</h2>
-    <p>{count("awaiting review")} awaiting review · {count("confirmed")} waiting for a week · {count("drafted")} drafted · {count("dismissed")} dismissed · {intake.rejected} excluded</p>
-    <p>Product agents queue updates with npm run ops:handoff; they are drafted into the next open week automatically. Hand-placed version 1 files need confirmation and go to the Editorial planner. Refresh the development page to scan. The standalone preview reads its last local snapshot.</p>
-    {states.map(({item,key,state,week})=><div key={key} className={styles.brief}>
+    <p>{count("awaiting review")} awaiting review · {count("confirmed")} pending · {count("drafted")} drafted · {count("dismissed")} dismissed · {intake.rejected} excluded</p>
+    <p>Ranked by clinical relevance, audience and media potential. Only released text updates can fill open weeks automatically. Review visual matches or download a request and import the returned ZIP above.</p>
+    {states.map(({item,key,state,week,assessment,request,returned})=><div key={key+(item.id??"manual")} className={styles.brief}>
+      <small>{assessment.priority} priority - {assessment.why}</small>
       <h3>{item.topic}</h3>
       <p>{item.featureStatus?item.featureStatus+" · ":""}{item.audience} · {item.category} · <strong>{state}{week?" for the week of "+week:""}</strong></p>
       <blockquote>{item.publicSummary}</blockquote>
       <p>{item.claimRestrictions.join(" · ")}</p>
-      {state==="confirmed"&&held.filter(h=>handoffKey(h.item)===key).map(h=><p role="alert" key={h.reason}>{h.reason}</p>)}
+      {returned&&<p>Matched Studio return - {returned.packageId} revision {returned.revision}. Open Package review to inspect it.</p>}
+      {!returned&&!assessment.reason&&state==="confirmed"&&request&&<>
+        {suggestions(item,packages).map(({pkg,draft,common})=><details key={pkg.digest+draft.id}>
+          <summary>Possible {request.format} match - {common.slice(0,4).join(", ")}</summary>
+          {draft.media.map(id=><Media key={id} pkg={pkg} id={id}/>)}
+          <button onClick={()=>reuse(item,{pkg,draft,common})}>Use this media in a new draft</button>
+        </details>)}
+        <p>{request.format} for {request.platform} - synthetic only - {request.requestId}</p>
+        <button onClick={()=>download(request)}>Download media request</button>
+      </>}
+      {!returned&&state==="confirmed"&&!request&&held.filter(h=>handoffKey(h.item)===key).map(h=><p role="alert" key={h.reason}>{h.reason}</p>)}
       {state==="awaiting review"&&<button onClick={()=>accept(item)}>Confirm public use</button>}
       {(state==="awaiting review"||state==="confirmed")&&<button onClick={()=>dismiss(key)}>Dismiss</button>}
       {state==="dismissed"&&<button onClick={()=>dismiss(key,true)}>Restore</button>}

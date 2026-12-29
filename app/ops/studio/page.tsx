@@ -1,3 +1,7 @@
+import {resolveFive} from "@/lib/ops/studio-five";
+import {receipts} from "@/lib/ops/studio-pickup";
+import {inventory} from "@/lib/ops/studio-drop";
+import {opsDashboardData} from "@/lib/ops/mock-data";
 import { notFound } from "next/navigation";
 import { StudioInbox } from "../_components/studio-inbox";
 import { scanHandoffs } from "@/lib/ops/studio-intake";
@@ -6,5 +10,20 @@ export const dynamic="force-dynamic";
 
 export default async function StudioPage(){
   if(process.env.NODE_ENV !== "development") notFound();
-  return <StudioInbox intake={await scanHandoffs()}/>;
+  const incoming=await inventory().catch(()=>null);
+  const results=await receipts();
+  const matches=resolveFive(opsDashboardData.publicationTargets,opsDashboardData.accountRegistry);
+  const targets=opsDashboardData.publicationTargets.filter(t=>t.projectId==="syncsoap"||t.accountId==="account-founder-linkedin");
+  return <>
+    <details className="mx-auto max-w-5xl p-4">
+      <summary>Themela destinations · Live delivery blocked</summary>
+      <p>Local registry only. Verify the provider identity, permissions and current website for each destination.</p>
+      {targets.map(t=><p key={t.id}>{t.platform} · {t.accountName} · {t.publicHandle} · {t.postingMode} · {t.defaultDestinationUrl}</p>)}
+    </details>
+    {!incoming&&<p role="alert">Check the local package directory. Automatic pickup is unavailable.</p>}
+    {!!results.length&&<details className="mx-auto max-w-5xl p-4" open={results.some(r=>r.status==="rejected")}>
+      <summary>Studio pickup · {results.length} results</summary>
+      {results.map((r,i)=><p key={i}>{r.file} · {r.status} {r.reason}</p>)}
+    </details>}
+    <StudioInbox matches={matches} incoming={incoming?.map(({digest,id,revision})=>({digest,id,revision}))} intake={await scanHandoffs()}/></>;
 }

@@ -1,3 +1,5 @@
+import {CampaignLearning} from "@/app/ops/_components/campaign-learning";
+import {campaignPosts} from "@/lib/ops/campaign-learning";
 import {
   CircleDollarSign,
   Handshake,
@@ -83,6 +85,7 @@ export default async function OpsMetricsPage() {
       />
 
       <div className={`${opsShellClass} grid gap-6 py-6`}>
+        <CampaignLearning posts={campaignPosts(records)} now={Date.now()} connected={storageIsDatabase}/>
         {storageIsDatabase ? (
           <SocialPerformancePanel initialRows={socialPerformanceRows} />
         ) : (

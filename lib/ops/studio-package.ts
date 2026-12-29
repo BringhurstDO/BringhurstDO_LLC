@@ -1,3 +1,4 @@
+import {isFive,validateFive} from "./studio-five";
 import { z } from "zod";
 
 const id = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
@@ -115,6 +116,13 @@ async function inspect(blob:Blob, width:number, height:number) {
 }
 
 export async function readStudio(file:Blob):Promise<StudioPackage> {
+  const pkg=await parseStudioArchive(file);
+  for(const a of pkg.assets)await inspect(pkg.blobs.get(a.id)!,a.width,a.height);
+  return pkg;
+}
+
+// Staging only. Browser decoding remains mandatory before editorial import.
+export async function parseStudioArchive(file:Blob):Promise<StudioPackage>{
   check(file.size<=64*mb,"ZIP exceeds 64 MiB.");
   const raw=await file.arrayBuffer();
   const files=await unpack(raw);
@@ -143,7 +151,6 @@ export async function readStudio(file:Blob):Promise<StudioPackage> {
         view.getUint32(data.byteLength-8)===0x49454e44 && view.getUint32(data.byteLength-4)===0xae426082);
     } else check(a.file.endsWith(".mp4") && view.getUint32(4)===0x66747970);
     const blob=new Blob([data],{type:a.mime});
-    await inspect(blob,a.width,a.height);
     blobs.set(a.id,blob);
     files.delete(a.file);
   }
@@ -151,5 +158,7 @@ export async function readStudio(file:Blob):Promise<StudioPackage> {
   const refs=m.drafts.flatMap(d=>d.media);
   check(m.drafts.every(d=>new Set(d.media).size===d.media.length) &&
     refs.every(k=>blobs.has(k)) && new Set(refs).size===blobs.size,"Invalid media references.");
-  return {...m,blobs,digest:await hash(raw)};
+  const pkg={...m,blobs,digest:await hash(raw)};
+  if(isFive(pkg))validateFive(pkg);
+  return pkg;
 }

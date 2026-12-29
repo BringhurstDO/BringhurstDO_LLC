@@ -19,8 +19,8 @@ const slot=z.object({
 }).strict();
 export type Slot=z.infer<typeof slot>;
 export type Destination=Pick<Slot,"platform"|"account"|"when">;
-export function readSlots():Slot[]{
-  return z.array(slot).parse(JSON.parse(localStorage.getItem(rehearsalStore)??"[]"));
+export function readSlots(store=rehearsalStore):Slot[]{
+  return z.array(slot).parse(JSON.parse(localStorage.getItem(store)??"[]"));
 }
 export function snapshot(source:Source,dest:Destination){
   const {pkg,draft,review}=source;

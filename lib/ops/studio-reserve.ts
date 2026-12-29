@@ -15,6 +15,7 @@ export type Channel = typeof channels[number];
 export type Campaign = {
   title:string;
   planningKey?:string;
+  historySource?:Pick<Candidate,"date"|"channel"|"body">;
   angle?:string;
   origin:"update"|"history"|"studio";
   parent?:{digest:string; id:string};

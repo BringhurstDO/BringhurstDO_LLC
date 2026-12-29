@@ -1,5 +1,7 @@
 "use client";
 
+import {z} from "zod";
+import {publicCopy} from "@/lib/ops/studio-planning";
 import { useState } from "react";
 import { decision, library } from "@/lib/ops/studio-library";
 import { addCalendarDays, resolveOpsWeekBounds } from "@/lib/ops/social-performance";
@@ -10,14 +12,30 @@ import { Planner } from "./studio-planner";
 import { Media } from "./studio-media";
 import styles from "./studio.module.css";
 
-function loadHistory(){
-  try {return postedCandidates(JSON.parse(localStorage.getItem(opsHistoryKey)??"[]"))}
-  catch {return []}
+const archiveKey="studio.themela.posted.v1";
+const remembered=z.array(z.object({
+  brand:z.literal("themela-health"),body:z.string().max(5000).refine(publicCopy),channel:z.enum(channels),
+  date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  performance:z.object({impressions:z.number().int().positive(),actions:z.number().int().nonnegative()}).optional(),
+})).max(500);
+function publicArchive(history:Candidate[]){
+  return remembered.parse(history.filter(p=>p.brand==="themela-health"&&p.date&&publicCopy(p.body)).slice(0,500));
 }
-export function Reserve({packages,refresh}:{packages:StudioPackage[];refresh:(items:StudioPackage[])=>void}){
+export function loadHistory(){
+  let history:Candidate[]=[];
+  try{history=postedCandidates(JSON.parse(localStorage.getItem(opsHistoryKey)??"[]"))}catch{}
+  try{history.push(...remembered.parse(JSON.parse(localStorage.getItem(archiveKey)??"[]")))}catch{}
+  const seen=new Set<string>();
+  return history.sort((a,b)=>b.date.localeCompare(a.date)).filter(p=>{
+    const key=p.brand+":"+p.body;
+    if(seen.has(key))return false;
+    seen.add(key);return true;
+  });
+}
+export function Reserve({packages,refresh,history,setHistory}:{history:Candidate[];setHistory:React.Dispatch<React.SetStateAction<Candidate[]>>;packages:StudioPackage[];refresh:(items:StudioPackage[])=>void}){
   const [planning,setPlanning]=useState(false);
   const [brand,setBrand]=useState<Brand>("themela-health");
-  const [history,setHistory]=useState<Candidate[]>(loadHistory);
+
   const [query,setQuery]=useState("");
   const [title,setTitle]=useState("");
   const [summary,setSummary]=useState("");
@@ -118,6 +136,13 @@ export function Reserve({packages,refresh}:{packages:StudioPackage[];refresh:(it
             }catch{setMessage("No eligible posted drafts in this file. Use an Ops export under 4 MiB.")}
           }}/>
         </label>
+        {brand==="themela-health"&&<nav>
+          <button disabled={!sources.length} onClick={()=>{
+            try{localStorage.setItem(archiveKey,JSON.stringify(publicArchive(sources)));setMessage("Remembered up to 500 posted captions and aggregate activity in this browser.")}
+            catch{setMessage("Archive not saved. Check browser storage.")}
+          }}>Remember posted history locally</button>
+          <button onClick={()=>{localStorage.removeItem(archiveKey);setHistory(loadHistory());setMessage("Removed the remembered archive. Original Ops records and saved drafts remain.")}}>Forget remembered history</button>
+        </nav>}
         <div className={styles.collection}>
           {sources.filter(s=>match(s.body)).map((s,i)=><div key={i}>
             <small>{s.channel} · {s.date||"Date unknown"}</small><p>{s.body}</p>

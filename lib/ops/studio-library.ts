@@ -1,3 +1,5 @@
+import {isFive,announcement,carousel} from "./studio-five";
+import {renameAnnouncementKey} from "./studio-planning";
 import { resolveOpsWeekBounds } from "./social-performance";
 import type { StudioPackage } from "./studio-package";
 
@@ -11,7 +13,7 @@ export function decision(pkg:StudioPackage,draft:StudioPackage["drafts"][number]
 }
 
 // Revision checks and insertion share one transaction, including across tabs.
-export function library(incoming?:StudioPackage):Promise<{packages:StudioPackage[]; added:boolean}>{
+export function library(incoming?:StudioPackage):Promise<{packages:StudioPackage[]; collections:StudioPackage[]; added:boolean}>{
   return new Promise((resolve,reject)=>{
     const open=indexedDB.open("bringhurstdo.studio.v1",1);
     open.onupgradeneeded=()=>open.result.createObjectStore("packages",{keyPath:["brand","packageId","revision"]});
@@ -25,12 +27,22 @@ export function library(incoming?:StudioPackage):Promise<{packages:StudioPackage
       let added=false;
       let error="Could not save this library. Check browser storage.";
       tx.onabort=()=>reject(Error(error));
-      tx.oncomplete=()=>resolve({packages:query.result.reverse(),added});
+      tx.oncomplete=()=>{
+        const all:StudioPackage[]=query.result.reverse();
+        const collections=all.filter(p=>isFive(p)||p.packageId===carousel);
+        const launch=collections.some(p=>p.packageId===announcement);
+        const packages=all.filter(p=>!collections.includes(p)&&!(launch&&p.campaign?.planningKey===renameAnnouncementKey));
+        resolve({packages,collections,added});
+      };
       query.onsuccess=()=>{
         if(!incoming)return;
         const entries=query.result as StudioPackage[];
         const planningKey=incoming.campaign?.planningKey;
         const parent=incoming.campaign?.parent;
+        if(planningKey===renameAnnouncementKey&&entries.some(p=>p.packageId===announcement)){
+          error="The Studio announcement is already in Review week.";
+          tx.abort();return;
+        }
         if(planningKey && entries.some(p=>p.brand===incoming.brand&&p.campaign?.planningKey===planningKey)){
           error="This source already has a planned draft.";
           tx.abort();
@@ -52,7 +64,7 @@ export function library(incoming?:StudioPackage):Promise<{packages:StudioPackage
           tx.abort();
           return;
         }
-        const entry={...incoming, reviewWeek:incoming.reviewWeek??resolveOpsWeekBounds().weekStart};
+        const entry=isFive(incoming)||incoming.packageId===carousel?incoming:{...incoming, reviewWeek:incoming.reviewWeek??resolveOpsWeekBounds().weekStart};
         store.add(entry);
         query.result.push(entry);
         added=true;
