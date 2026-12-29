@@ -4,7 +4,7 @@ import {join} from "node:path";
 import {z} from "zod";
 import {archive,inventory} from "./studio-drop";
 import {parseStudioArchive} from "./studio-package";
-import {announcement,destinations,resolveFive} from "./studio-five";
+import {announcement,resolveFive} from "./studio-five";
 import {opsDashboardData as registry} from "./mock-data";
 import {claimIssue} from "./studio-planning";
 import {calendar} from "./studio-calendar";

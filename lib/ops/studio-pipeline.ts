@@ -89,7 +89,8 @@ export function themelaRows(packages:StudioPackage[]):Source[]{
 // Browser only. Idempotent: the library refuses a second draft for the same key,
 // including one created at the same moment in another tab.
 export async function draftWeek(intake:Handoff[],history:Candidate[]=[] ){
-  let {packages,collections}=await library();
+  const {packages:initial,collections}=await library();
+  let packages=initial;
   if(collections.some(p=>p.packageId===announcement))intake=intake.filter(i=>handoffKey(i)!==renameAnnouncementKey);
   const rows=themelaRows(packages);
   const coverage=rows.filter(r=>r.review.choice!=="Revise"&&r.review.choice!=="Skip").map(r=>({

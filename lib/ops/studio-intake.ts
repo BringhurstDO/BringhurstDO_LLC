@@ -1,6 +1,6 @@
 import { readdir, lstat, open, link, unlink, mkdir, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { handoffSchema, type Handoff } from "./studio-planning";
+import { type Handoff } from "./studio-planning";
 import { comparable } from "./studio-reserve";
 
 const limit=16384;
