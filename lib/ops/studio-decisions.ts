@@ -1,3 +1,4 @@
+import {claimDue} from "./studio-health";
 import {createHash,randomUUID} from "node:crypto";
 import {mkdir,rmdir,readdir,readFile,writeFile,link,unlink} from "node:fs/promises";
 import {join} from "node:path";
@@ -49,6 +50,8 @@ export async function decisions(input:unknown,operator?:string,root=process.cwd(
   });
   const latest=(await inventory(root)).filter(r=>r.id===announcement&&r.revision>=pkg.revision);
   if(latest.length!==1||latest[0].digest!==digest)throw Error("Stale revision");
+  const stale=claimDue(latest[0].received,now);
+  if(stale)for(const option of options)option.held=true;
   const parent=join(directory,"..");
   const lock=join(parent,".updating");
   if(change){
@@ -94,7 +97,7 @@ export async function decisions(input:unknown,operator?:string,root=process.cwd(
     // Only one concurrent writer can create the next immutable revision.
     try{await link(temp,join(directory,state.version+".json"))}finally{await unlink(temp)}
   }
-  return {calendar:calendar(now,occupied()),version:state.version,options:options.map(({intent,name,url,binding,held})=>({intent,name,url,binding,held})),
+  return {stale,calendar:calendar(now,occupied()),version:state.version,options:options.map(({intent,name,url,binding,held})=>({intent,name,url,binding,held})),
     entries:state.entries.map(({intent,binding,body,edit,when,at})=>({intent,binding,body,edit,when,at}))};
   }finally{if(change)await rmdir(lock)}
 }

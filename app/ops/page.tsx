@@ -1,3 +1,4 @@
+import {deliveryWarning} from "@/lib/ops/studio-health";
 import {inventory} from "@/lib/ops/studio-drop";
 import Link from "next/link";
 import {
@@ -148,6 +149,7 @@ export default async function OpsPage() {
   });
   const doctor = await buildOpsDoctorSummary(snapshot);
   const runHistory = await loadOpsRunHistory(8);
+  const deliveryAlert=deliveryWarning(runHistory);
   const xPerformance = buildXPerformanceSummary(records);
   const storageIsDatabase = source === "database";
   const weeklySocialScorecard = storageIsDatabase
@@ -301,6 +303,7 @@ export default async function OpsPage() {
             )}
           </div>
 
+          {deliveryAlert&&<p role="status" className="my-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">{deliveryAlert}</p>}
           {runHistory.source === "database" && runHistory.items.length > 0 ? (
             <div className="divide-y divide-slate-100">
               {runHistory.items.map((item) => (

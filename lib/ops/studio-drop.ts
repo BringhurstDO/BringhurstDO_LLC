@@ -45,7 +45,7 @@ export async function inventory(root=process.cwd()){
     if(!match)continue;
     const stat=await lstat(join(dir,name));
     if(!stat.isFile()||stat.nlink!==1||stat.size>limit||rows.length>=48)throw Error("Check local inbox files");
-    rows.push({name,id:match[1],revision:Number(match[2]),digest:match[3],size:stat.size});
+    rows.push({name,id:match[1],revision:Number(match[2]),digest:match[3],size:stat.size,received:stat.mtimeMs});
   }
   return rows.sort((a,b)=>a.revision-b.revision);
 }

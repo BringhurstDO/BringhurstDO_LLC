@@ -18,6 +18,7 @@ import {InboxDigests} from "./studio-preflight";
 import { WeekApproval } from "./studio-approval";
 import { Rehearsal } from "./studio-rehearsal";
 
+import {backupEdits,restoreEdits} from "@/lib/ops/studio-editor-backup";
 import {GroupCheck} from "./studio-group-check";
 import {announcement,carousel,destinations,intents,isFive,lineage,type Intent,type resolveFive} from "@/lib/ops/studio-five";
 import {currentPackages} from "@/lib/ops/studio-reserve";
@@ -116,6 +117,8 @@ export function StudioInbox({matches,incoming,intake:initialIntake=noIntake,init
   const [portfolio,setPortfolio]=useState(false);
   const [collections,setCollections]=useState<StudioPackage[]>([]);
   const [group,setGroup]=useState(announcement);
+  const [recovered,setRecovered]=useState(0);
+  const [recoveryNote,setRecoveryNote]=useState("");
   const latestGroups=currentPackages(collections);
   const groupPkg=latestGroups.find(p=>p.packageId===group)??latestGroups.find(p=>p.packageId===announcement)??latestGroups[0];
   const [packages,setPackages]=useState<StudioPackage[]>([]);
@@ -257,6 +260,28 @@ export function StudioInbox({matches,incoming,intake:initialIntake=noIntake,init
     {previewHistory&&<p><strong>Offline demonstration with fictional posting history</strong></p>}
     <p role="status">{message}</p>
       {view==="review"&&intake.items.length>0&&<button onClick={()=>setView("intake")}>Review marketing opportunities ({intake.items.length})</button>}
+      {!busy&&collections.length>0&&<details className={styles.rationale}>
+        <summary>Recover Studio edits</summary>
+        <p>Collection captions, choices and private revision notes stay on this device. Store your backup privately. Restore only your own files after loading the same packages. Existing edits are preserved. No approvals are imported.</p>
+        <button onClick={()=>{
+          try{
+            const url=URL.createObjectURL(new Blob([backupEdits(collections)],{type:"application/json"}));
+            const a=document.createElement("a");a.href=url;a.download="themela-private-edits.json";a.click();
+            setTimeout(()=>URL.revokeObjectURL(url),1500);
+          }catch{setRecoveryNote("Could not export the local edits.")}
+        }}>Download private edits</button>
+        <label> Restore missing edits <input type="file" accept=".json" onChange={async e=>{
+          const file=e.target.files?.[0];e.target.value="";
+          if(!file)return;
+          try{
+            if(file.size>16777216)throw Error();
+            const result=restoreEdits(await file.text(),collections);
+            setRecovered(n=>n+1);
+            setRecoveryNote(result.restored+" restored · "+result.skipped+" existing edits preserved.");
+          }catch{setRecoveryNote("Restore failed. Check the file, matching revisions and browser storage.")}
+        }}/></label>
+        <p role="status">{recoveryNote}</p>
+      </details>}
       {!!incoming?.length&&<details open={pickup.length>0}>
         <summary>Studio deliveries · {busy?"Checking…":(incoming.length-pickup.length)+" in library · "+pickup.length+" held"}</summary>
         {pickup.map(reason=><p key={reason} role="alert">{reason}</p>)}
@@ -294,7 +319,7 @@ export function StudioInbox({matches,incoming,intake:initialIntake=noIntake,init
             {p.packageId===carousel?"Carousel alternative":p.packageId===announcement?"Proposed week · Dec 28, 2026":"Undated · "+p.packageId.slice(13).replace("reserve-0","Reserve ")}
           </button>)}</nav>
         {groupPkg.packageId===carousel?<p>Alternative to the dashboard and SOAP launch graphics · Await release verification · Manual delivery only · Publishing locked</p>:<p>{groupPkg.packageId===announcement?"Announcement week":"Undated reserve"} · 3 creatives · 15 captions · Revision {groupPkg.revision} · Publishing locked</p>}
-        <Review key={groupPkg.digest} pkg={groupPkg} matches={matches} all={collections}
+        <Review key={groupPkg.digest+recovered} pkg={groupPkg} matches={matches} all={collections}
           previous={collections.filter(p=>p.packageId===groupPkg.packageId&&p.revision<groupPkg.revision).sort((a,b)=>b.revision-a.revision)[0]}/>
       </div>}
       {busy && !packages.length ? <p>Opening local library…</p> : view==="rehearsal" ? <Rehearsal packages={packages}/> :

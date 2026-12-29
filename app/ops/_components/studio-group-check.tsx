@@ -30,7 +30,7 @@ export function GroupCheck({digest,asset,rows,select}:{digest:string;asset:strin
     const saved=state?.entries.find(e=>e.intent===intent);
     const current=saved&&saved.body===row.body&&saved.edit===(row.editId??"")&&saved.binding===option?.binding;
     const limit=intent==="x"?280:intent==="instagram"?2200:intent==="facebook"?5000:3000;
-    const hold=option?.held?"Destination unavailable":row.choice==="Skip"||row.choice==="Revise"?row.choice:
+    const hold=state?.stale?"Reverify claims and submit a fresh Studio revision":option?.held?"Destination unavailable":row.choice==="Skip"||row.choice==="Revise"?row.choice:
       row.body.trim()!==row.body||row.body.length>limit?"Check length or spacing":claimIssue(row.body,undefined,asset==="rename");
     return {row,intent,option,saved,current,hold};
   });
@@ -76,6 +76,7 @@ export function GroupCheck({digest,asset,rows,select}:{digest:string;asset:strin
     {state&&<>
       <h2>Local approval rehearsal</h2>
       <p>Test destinations use the local registry. No provider is verified. Review each caption and the shared creative before selecting.</p>
+      {state.stale&&<p role="alert">Claim review overdue. Reverify release status before a new Studio revision.</p>}
       <h3>Proposed week · New York time</h3>
       <p>Local test windows only. Live calendars are not connected.</p>
       <div className={styles.variantGrid}>{preview?.days.map((day,i)=>
