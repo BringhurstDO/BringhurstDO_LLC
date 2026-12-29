@@ -5,7 +5,7 @@ import {uploadOpsIgScreenshot} from "@/lib/ops/ops-media-upload";
 import {createDatabaseOpsPersistenceAdapter,databasePersistenceConfigured} from "@/lib/ops/persistence-db";
 import {validateOpsContentPackageRecords} from "@/lib/ops/persistence-validation";
 import {mergeStudioRecords,planStudioImport,recordsForImport,studioCorsHeaders} from "@/lib/ops/studio-import";
-import {decodeMedia} from "@/lib/ops/studio-week";
+import {decodeMedia,studioWeekPreviewOnly} from "@/lib/ops/studio-week";
 
 export const dynamic="force-dynamic";
 export const fetchCache="force-no-store";
@@ -21,6 +21,7 @@ export async function OPTIONS(request:NextRequest){
 }
 
 export async function POST(request:NextRequest){
+  if(studioWeekPreviewOnly)return json(request,{error:"Local review only. Studio imports cannot schedule posts."},403);
   if(!databasePersistenceConfigured())return json(request,{error:"Ops database persistence is not configured."},503);
   let payload:unknown;
   try{payload=await request.json()}catch{return json(request,{error:"Expected an approved-week file."},400)}

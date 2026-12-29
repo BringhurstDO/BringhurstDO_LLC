@@ -1,3 +1,4 @@
+import {assess,mediaRequest} from "../lib/ops/studio-opportunities";
 import assert from "node:assert/strict";
 import example from "../docs/themela-public-handoff.json";
 import {claimIssue,handoffSchema,type Handoff} from "../lib/ops/studio-planning";
@@ -6,7 +7,7 @@ import type {StudioPackage} from "../lib/ops/studio-package";
 import type {Source} from "../lib/ops/studio-rehearsal";
 import {approvalDigest,approvedWeekSchema,decodeMedia,zonedParts} from "../lib/ops/studio-week";
 
-const v2=(id:string,change:Partial<Handoff>={})=>handoffSchema.parse({...example,version:2,id,featureStatus:"shipped",...change});
+const v2=(id:string,change:Partial<Handoff>={})=>handoffSchema.parse({...example,version:2,id,suggestedAssets:["linkedin-post"],featureStatus:"shipped",...change});
 const pkg=(planningKey:string,reviewWeek:string)=>({campaign:{planningKey},reviewWeek} as unknown as StudioPackage);
 
 async function check(){
@@ -35,6 +36,21 @@ async function check(){
 
   // Proposals fill the earliest open week after this one, never a manual or dismissed handoff.
   const thisWeek="2027-01-04";
+  const visual=v2("lab-demo",{topic:"Lab selection",publicSummary:"Select relevant lab results for clinician review.",suggestedAssets:["product-demo"]});
+  const minor=v2("minor",{topic:"Routine maintenance"});
+  const general=v2("general",{topic:"New identity",publicSummary:"Our brand artwork uses a grounded symbol.",audience:"General readers"});
+  const ranked=weeklyProposals({states:handoffStates([general,minor,visual,dropped,shipped],[],[],[]),coverage:[],existing:[],thisWeek});
+  assert.deepEqual(ranked.proposals.map(p=>p.item.id),["verbs","general"]);
+  assert.equal(ranked.held.length,3);
+  assert.equal(assess(visual).format,"video");
+  assert.equal(assess(visual,[visual.publicSummary]).priority,"Held");
+  for(const item of [minor,dropped,manual,{...visual,brand:"syncsafe" as const},{...visual,topic:"Private note"}])
+    await assert.rejects(mediaRequest(item));
+  const request=await mediaRequest(visual);
+  assert.deepEqual(request,await mediaRequest(visual));
+  assert.notEqual(request.requestId,(await mediaRequest({...visual,claimRestrictions:["No outcome claims"]})).requestId);
+  const core=v2("visit-story",{topic:"The end of the visit",publicSummary:"Themela Health organizes the visit conversation into a SOAP draft for clinician review."});
+  assert.equal(weeklyProposals({states:handoffStates([shipped,core],[],[],[]),coverage:[],existing:[],thisWeek}).proposals[0].item.id,"visit-story");
   const full:Coverage[]=["a","b","c"].map(key=>({week:"2027-01-11",key,kept:false}));
   const {proposals,held}=weeklyProposals({states,coverage:full,existing:[],thisWeek});
   assert.deepEqual(proposals.map(p=>p.item.id),["verbs"]);

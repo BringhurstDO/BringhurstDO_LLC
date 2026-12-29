@@ -1,18 +1,12 @@
 import { readdir, lstat, open, link, unlink, mkdir, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { handoffSchema, type Handoff } from "./studio-planning";
+import { type Handoff } from "./studio-planning";
 import { comparable } from "./studio-reserve";
 
 const limit=16384;
 
-// Count property tokens before JSON.parse can silently collapse duplicate keys.
-export function parseHandoff(raw:string):Handoff{
-  const parsed=JSON.parse(raw);
-  if(raw.match(/"(?:[^"\\]|\\.)*"\s*:/g)?.length!==Object.keys(parsed).length)throw Error("Duplicate or nested fields.");
-  const item=handoffSchema.parse(parsed);
-  if(item.brand!=="themela-health")throw Error("Only Themela Health handoffs are active.");
-  return item;
-}
+import {parseHandoff} from "./studio-public-file";
+export {parseHandoff};
 
 // A single, non-recursive local drop folder. Never expose filenames or raw JSON.
 export async function scanHandoffs(root=process.cwd()){

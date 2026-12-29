@@ -1,4 +1,5 @@
 import "server-only";
+import {connectionWarning} from "./studio-health";
 
 import { getOpsAiPublicStatus } from "@/lib/ops/ai-config";
 import { getAutopublishPublicStatus } from "@/lib/ops/autopublish-config";
@@ -112,35 +113,14 @@ async function socialStatusItem({
       ),
     );
     const connected = statuses.filter((status) => status.connected).length;
-    const expired = statuses.filter((status) => status.expired).length;
-    const total = statuses.length;
-
-    if (connected > 0) {
-      return {
-        href,
-        id: `social-${platform.toLowerCase()}`,
-        label: `${platform} readiness`,
-        nextAction:
-          expired > 0
-            ? "Reconnect expired accounts before relying on scheduled publishing."
-            : "Use manual approval for every publish action and keep connection status monitored.",
-        status: `${connected}/${total} connected`,
-        summary:
-          expired > 0
-            ? `${expired} configured account${expired === 1 ? "" : "s"} need reconnection.`
-            : "At least one configured account has a non-expired stored connection.",
-        tone: expired > 0 ? "watch" : "good",
-      };
-    }
-
+    const warning=connectionWarning(statuses);
+    const total=statuses.length;
     return {
-      href,
-      id: `social-${platform.toLowerCase()}`,
-      label: `${platform} readiness`,
-      nextAction: "Connect an account from Ops Accounts when publishing is approved.",
-      status: "Configured, not connected",
-      summary: `${total} account target${total === 1 ? "" : "s"} configured with no active stored connection.`,
-      tone: "watch",
+      href,id:"social-"+platform.toLowerCase(),label:platform+" readiness",
+      nextAction:warning||!total?"Check each destination in Accounts before relying on delivery.":"Continue monitoring stored connection status.",
+      status:connected+"/"+total+" connected",
+      summary:warning||(total?"Stored expiry checks passed. Verify provider permissions separately.":"No configured accounts."),
+      tone:warning||!total?"watch":"good",
     };
   } catch (error) {
     return {

@@ -1,3 +1,6 @@
+import {listPackages} from "@/lib/ops/hosted-store";
+import {deliveryWarning} from "@/lib/ops/studio-health";
+import {inventory} from "@/lib/ops/studio-drop";
 import Link from "next/link";
 import {
   Activity,
@@ -139,6 +142,7 @@ function formatRunTimestamp(value: string) {
 }
 
 export default async function OpsPage() {
+  const count=process.env.VERCEL_ENV==="production"?await listPackages().then(rows=>new Set(rows.map(p=>p.id)).size).catch(()=>-1):process.env.NODE_ENV==="development"?await inventory().then(rows=>rows.length).catch(()=>-1):0;
   const { accountRegistry, boundaries } = opsDashboardData;
   const { records, source } = await loadOpsContentRecords();
   const snapshot = buildContentWorkflowSnapshot(records, {
@@ -146,6 +150,7 @@ export default async function OpsPage() {
   });
   const doctor = await buildOpsDoctorSummary(snapshot);
   const runHistory = await loadOpsRunHistory(8);
+  const deliveryAlert=deliveryWarning(runHistory);
   const xPerformance = buildXPerformanceSummary(records);
   const storageIsDatabase = source === "database";
   const weeklySocialScorecard = storageIsDatabase
@@ -160,6 +165,9 @@ export default async function OpsPage() {
 
   return (
     <main className="min-h-dvh">
+      {(count!==0||process.env.VERCEL_ENV==="production")&&<Link prefetch={false} className="block bg-teal-950 p-4 text-center text-white" href="/ops/studio">
+        Themela Health · {count<0?"Check private inbox":count+" Studio package"+(count===1?"":"s")+" received · Open review"}
+      </Link>}
       <section className="border-b border-slate-200 bg-white">
         <div className={`${opsShellClass} flex flex-col gap-6 py-6`}>
           <div>
@@ -296,6 +304,7 @@ export default async function OpsPage() {
             )}
           </div>
 
+          {deliveryAlert&&<p role="status" className="my-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">{deliveryAlert}</p>}
           {runHistory.source === "database" && runHistory.items.length > 0 ? (
             <div className="divide-y divide-slate-100">
               {runHistory.items.map((item) => (

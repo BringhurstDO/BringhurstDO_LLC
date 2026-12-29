@@ -8,6 +8,7 @@ import { opsFetch } from "@/app/ops/_components/ops-fetch";
 import { createOpsMediaBlobPath } from "@/lib/ops/ops-media-upload-policy";
 import {
   approvedWeekSchema,
+  studioWeekPreviewOnly,
   decodeMedia,
   importConflicts,
   verifyApprovedWeek,
@@ -101,6 +102,7 @@ export function StudioWeekImport({
   }
 
   async function importWeek() {
+    if (studioWeekPreviewOnly) return;
     if (!review || !confirmed || busy || !importable.length) return;
     setBusy(true);
     setIssues([]);
@@ -141,8 +143,8 @@ export function StudioWeekImport({
         </div>
         <h2 className="mt-1 font-sans text-base font-semibold text-slate-950">Import A Themela Week Approved In The Studio</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Each post is checked against its approval, then saved as approved with autopublish on at its approved date and window.
-          Edited, past, carousel or unsupported posts are refused.
+          {studioWeekPreviewOnly ? "Read-only preview. This legacy file does not bind a destination account. No uploads or jobs are allowed here." :
+            "Each eligible post is saved as approved with autopublish on at its approved date and window."}
         </p>
       </div>
       <div className="grid gap-4 p-5">
@@ -170,7 +172,7 @@ export function StudioWeekImport({
             })}
           </ul>
         ) : null}
-        {review ? (
+        {review && !studioWeekPreviewOnly ? (
           <>
             <label className="flex items-start gap-2 text-sm text-slate-700">
               <input type="checkbox" checked={confirmed} disabled={!importable.length}

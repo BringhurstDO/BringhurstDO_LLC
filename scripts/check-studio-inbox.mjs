@@ -485,9 +485,9 @@ sys.stdout.buffer.write(b.getvalue())`],{input:JSON.stringify({...fixture,...upd
   flow.on("pageerror",e=>errors.push(e.message));
   flow.on("dialog",async d=>{if(d.type()==="alert")errors.push(d.message());await d.accept()});
   flow.setDefaultTimeout(10000);
-  const v2=(id,change)=>({...example,version:2,id,featureStatus:"shipped",...change});
-  const queued=[v2("medication-verbs",{}),v2("highlight-review",{featureStatus:"in-development",
-    publicSummary:"We are building a review layer that highlights statements that need clarification beside the draft. It is still being refined."})];
+  const v2=(id,change)=>({...example,version:2,id,suggestedAssets:["linkedin-post"],featureStatus:"shipped",...change});
+  const queued=[v2("medication-verbs",{}),v2("visit-history",{topic:"Reading a timeline",publicSummary:"A date beside last month keeps a history coherent when it is read later."}),
+    v2("unfinished",{featureStatus:"in-development",publicSummary:"We are building a review layer that highlights statements that need clarification."})];
   const pipelinePage=preview.replace(/id="updates">[A-Za-z0-9+/=]*</,'id="updates">'+Buffer.from(JSON.stringify({items:queued,rejected:0})).toString("base64")+"<");
   await flow.route("**/*",async route=>{
     const url=route.request().url();
@@ -508,17 +508,18 @@ sys.stdout.buffer.write(b.getvalue())`],{input:JSON.stringify({...fixture,...upd
     };
   }));
   await flow.goto(origin+"pipeline.html");
-  await flow.getByText("2 product updates drafted into weekly review.").waitFor();
+  await flow.getByText(/2 product updates drafted into weekly review/).waitFor();
   const drafted=(await studioRecords()).filter(r=>r.key);
   assert.equal(drafted.length,2);
   assert.equal(new Set(drafted.map(r=>r.week)).size,1);
-  assert(drafted.some(r=>/building/.test(r.body)&&/refined/.test(r.body)));
+  assert(!drafted.some(r=>/building/.test(r.body)));
   await flow.reload();
-  await tab("Product updates (2)").click();
-  await flow.getByText("0 awaiting review · 0 waiting for a week · 2 drafted",{exact:false}).waitFor();
+  await tab("Product updates (3)").click();
+  await flow.getByText("0 awaiting review · 1 pending · 2 drafted",{exact:false}).waitFor();
   assert.equal((await studioRecords()).length,3);
   await tab("Approve week").click();
-  await flow.getByText("0 approved · 2 ready · 0 held").waitFor();
+  await flow.getByText(/0 approved .* 0 selected/).waitFor();
+  for(const box of await flow.locator("article input[type=checkbox]").all())await box.check();
   const approveButton=flow.getByRole("button",{name:"Approve 2 for this week"});
   assert(await approveButton.isDisabled());
   await flow.getByText("I read every included caption",{exact:false}).click();
@@ -540,41 +541,26 @@ sys.stdout.buffer.write(b.getvalue())`],{input:JSON.stringify({...fixture,...upd
   const firstCaption=flow.locator("article textarea").first();
   await firstCaption.fill(await firstCaption.inputValue()+" Edited.");
   await tab("Approve week").click();
-  await flow.getByText("1 approval expired because the draft changed.",{exact:false}).waitFor();
-  await flow.getByText("1 approved · 1 ready · 0 held").waitFor();
+  await flow.getByText("Earlier approval expired after an edit.",{exact:false}).waitFor();
+  await flow.getByText(/1 approved .* 0 selected/).waitFor();
   await flow.setViewportSize({width:390,height:844});
   assert(await flow.evaluate(()=>document.documentElement.scrollWidth<=390));
   await flow.screenshot({path:dir+"/approve-week.png",fullPage:true});
-  // Phase 10: the approved week enters Ops as approved autopublish drafts, once, and only unaltered.
+  // A legacy file can be previewed but must never write or upload.
   await page.setViewportSize({width:1300,height:900});
-  // Production's /ops/content/new renders the builder in create focus.
   await page.goto(origin+"editor-test.html");
   const weekInput=page.getByLabel("Approved-week file");
-  const weekBytes=Buffer.from(JSON.stringify(approvedFile));
-  await weekInput.setInputFiles({name:"week.approved.json",mimeType:"application/json",buffer:weekBytes});
-  const schedule=page.getByRole("button",{name:"Schedule 2 approved posts"});
-  await schedule.waitFor();
-  assert(await schedule.isDisabled());
-  await page.getByText("These 2 posts will publish automatically",{exact:false}).click();
-  await schedule.click();
-  await page.getByText("2 approved posts scheduled for autopublish.",{exact:false}).waitFor();
-  const opsRecords=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("bringhurstdo.ops.contentPackages.v1")??"[]")
-    .filter(r=>r.contentPackage.id.startsWith("content-package-studio-")));
-  const imported=await opsRecords();
-  assert.equal(imported.length,2);
-  for(const r of imported){
-    const [d]=r.platformDrafts;
-    assert.deepEqual([d.status,d.autopublishEnabled,d.suggestedScheduleBucketId,d.publicationTargetId],["approved",true,"morning","offline-only"]);
-    assert(approvedFile.posts.some(p=>p.caption===d.body&&p.when.startsWith(d.suggestedScheduledFor.slice(0,4))));
-  }
-  await page.reload();
-  await weekInput.setInputFiles({name:"week.approved.json",mimeType:"application/json",buffer:weekBytes});
-  await page.getByText("Already imported.").first().waitFor();
-  assert(await page.getByRole("button",{name:"Schedule 0 approved posts"}).isDisabled());
+  const opsRecords=()=>page.evaluate(()=>localStorage.getItem("bringhurstdo.ops.contentPackages.v1"));
+  const beforePreview=await opsRecords();
+  await weekInput.setInputFiles({name:"week.approved.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(approvedFile))});
+  await page.getByText(/Read-only preview/).waitFor();
+  await page.getByText(approvedFile.posts[0].caption,{exact:true}).first().waitFor();
+  assert.equal(await page.getByRole("button",{name:/Schedule .* approved post/}).count(),0);
+  assert.equal(await opsRecords(),beforePreview);
   const tampered={...approvedFile,posts:approvedFile.posts.map(p=>({...p,caption:p.caption+" Edited after approval."}))};
   await weekInput.setInputFiles({name:"tampered.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(tampered))});
   await page.getByText("Changed after approval.",{exact:false}).first().waitFor();
-  assert.equal((await opsRecords()).length,2);
+  assert.equal(await opsRecords(),beforePreview);
   assert.deepEqual(errors,[]);
-  console.log("Offline approvals, cancellation, invalidation, media briefs, writing, planner, handoffs, replenishment, reserve, campaigns, history, duplicates, weekly review, ZIP, revisions, mobile, media-linked editor save, automatic handoff drafting, weekly approval and approved-week import passed");
+  console.log("Offline approvals, cancellation, invalidation, media briefs, writing, planner, handoffs, replenishment, reserve, campaigns, history, duplicates, weekly review, ZIP, revisions, mobile, media-linked editor save, automatic handoff drafting, weekly approval and read-only preview passed");
 }finally{await browser.close()}

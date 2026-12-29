@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "brand": "themela-health",
+  "topic": "Show a visit becoming a SOAP draft",
+  "category": "product-improvement",
+  "publicSummary": "Follow a fictional visit in Themela Health from the conversation to the SOAP draft. A patient mentions a cough, asks about a refill, then returns to the cough. Show the actual draft, a clinician editing the timeline and the reviewed text before transfer. Verify each feature before use.",
+  "audience": "Outpatient clinicians",
+  "suggestedAssets": [
+    "product-demo",
+    "instagram-post"
+  ],
+  "claimRestrictions": [
+    "No quantified accuracy claims",
+    "No clinical outcome claims"
+  ],
+  "approvalRequired": true,
+  "id": "encounter-film",
+  "featureStatus": "shipped"
+}

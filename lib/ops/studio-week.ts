@@ -6,6 +6,10 @@ import {claimIssue} from "./studio-planning";
 import type {BusinessOutcome,ContentPackage,OpsContentPackageRecord,OpsMediaType,PerformanceSnapshot,PlatformDraft,
   PublicationTarget,PublishedPost,SourceUpdate} from "./types";
 
+// Phase 10 preparation. Version 2 lacks authenticated operator and account binding.
+// A production-mode build must not silently enable either legacy import path.
+export const studioWeekPreviewOnly=true;
+
 // Shared by the Studio export and the Ops import. Times are wall-clock times in
 // the scheduler's zone so a draft lands on the date and bucket the runner checks.
 const zone=DEFAULT_OPS_SCHEDULE_TIMEZONE;
@@ -83,7 +87,9 @@ const short=(approval:string)=>approval.slice(0,16);
 // is approved for autopublish; cancelling means unapproving or deleting it in Ops.
 export function weekRecords(week:ApprovedWeek,assets:Record<string,string>,targets:PublicationTarget[],importedAt:string){
   return week.posts.map(post=>{
-    const target=targets.find(t=>t.projectId==="syncsoap"&&t.platform===post.platform);
+    const candidates=targets.filter(t=>t.projectId==="syncsoap"&&t.platform===post.platform);
+    if(candidates.length>1)throw Error("Ambiguous legacy destination. Review the exact account.");
+    const [target]=candidates;
     if(!target)throw Error("No Themela publication target for "+post.platform+".");
     const {date,time}=zonedParts(post.when);
     const bucket=OPS_SCHEDULE_BUCKETS.find(b=>b.localTime===time)!;
@@ -109,7 +115,7 @@ export function weekRecords(week:ApprovedWeek,assets:Record<string,string>,targe
       accountName:target.accountName,title,body:post.caption.trim(),status:"approved",approvalRequired:true,
       media:{mediaType,mediaSummary:asset?.alt??"Text post",visualHook:asset?.alt??"Text post",creativeAngle:"educational",
         productionEffort:"low",reuseStatus:"new",assetLocation:asset?assets[asset.sha256]:undefined},
-      utmCampaignId:"utm-studio-"+id,generatedUrl:buildUtmForTarget(target,"studio-week-"+week.week,draftId),
+      utmCampaignId:"utm-studio-"+id,generatedUrl:buildUtmForTarget({...target,defaultDestinationUrl:"https://themelahealth.com/"},"studio-week-"+week.week,draftId),
       safetyNotes:["Approved in Studio weekly review. Unapprove or delete here to cancel."],
       operatorNotes:["Studio approval "+post.approval],updatedAt:importedAt,
       suggestedScheduledFor:date,suggestedScheduleBucketId:bucket.id,autopublishEnabled:true,
