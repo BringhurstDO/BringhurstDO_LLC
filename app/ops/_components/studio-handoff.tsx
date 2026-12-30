@@ -17,7 +17,7 @@ function Summary({item:i}:{item:Offer}){
 export function StudioHandoff({proposal,disabled=false,refresh=0,calendar=false,single}:{
  proposal?:string;disabled?:boolean;refresh?:number;calendar?:boolean;single?:{draft:string;version:number;body:string};
 }){
- const [jobs,setJobs]=useState<Delivery[]>([]);
+ const [jobs,setJobs]=useState<Delivery[]>();
  const [old,setOld]=useState<Receipt[]>([]);
  const [choices,setChoices]=useState<Offer[]>();
  const [busy,setBusy]=useState(false);
@@ -79,8 +79,8 @@ export function StudioHandoff({proposal,disabled=false,refresh=0,calendar=false,
    </>}
    {!proposal&&!calendar&&<p>Scheduling is available for this week and next week only.</p>}
    <p role="status">{message}</p>
-   {!single&&jobs.length===0&&calendar&&<p>No Studio posts on this calendar.</p>}
-   {!single&&jobs.map(({item,state})=><details key={item.token} className="bg-white p-3">
+   {!single&&jobs?.length===0&&calendar&&<p>No Studio posts on this calendar.</p>}
+   {!single&&jobs?.map(({item,state})=><details key={item.token} className="bg-white p-3">
      <summary>{state} · {item.date} {item.time} ET · {intents[item.intent]} · {item.file}</summary>
      <Summary item={item}/>
      {["Scheduled","Missed window"].includes(state)&&<button disabled={busy||disabled} onClick={()=>submit([],item.token)}>Cancel schedule</button>}

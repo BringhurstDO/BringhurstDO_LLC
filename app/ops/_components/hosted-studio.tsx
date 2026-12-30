@@ -46,6 +46,8 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
   const asset=draft?.media[0];
   const multi=pkg?.packageId===carousel;
   const current=packages.find(p=>p.digest===pkg?.digest);
+  const previous=current&&packages.filter(p=>p.id===current.id&&p.revision<current.revision)
+    .sort((a,b)=>b.revision-a.revision)[0];
   const historical=current&&!active.includes(current);
   const held=asset==="thursday"||multi||!!current&&Date.now()-current.received>=30*86400000;
   const issue=row?claimIssue(row.body,undefined,asset==="rename"):"";
@@ -76,6 +78,23 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
   }
   function edit(patch:Partial<RecordRow>){
     setRows(rows.map((r,i)=>i===index?{...r,...patch}:r));setDirty(true);setMessage("Unsaved changes");
+  }
+  async function reuseEarlierNote(){
+    if(!previous||busy||row.creativeFeedback||historical)return;
+    setBusy(true);
+    try{
+      const response=await fetch(endpoint+"?digest="+previous.digest,{cache:"no-store",mode:"same-origin"});
+      if(!response.ok)throw Error();
+      const prior:RecordRow[]=await response.json();
+      const earlier=prior.find(r=>r.draft===row.draft&&r.choice==="Revise");
+      if(!earlier?.note.trim()){
+        setMessage("No previous revision note for this caption.");
+        return;
+      }
+      edit({choice:"Revise",creativeFeedback:earlier.note});
+      setMessage("Copied from revision "+previous.revision+". Review for public sharing before saving. Nothing sent.");
+    }catch{setMessage("Unable to load previous revision note.")}
+    finally{setBusy(false)}
   }
   async function save(decision:RecordRow=row){
     if(!pkg||busy||historical)return;
@@ -177,8 +196,11 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
             onChange={e=>edit({creativeFeedback:e.target.value,choice:"Revise"})}/>
         </label>
         {row.note&&<button disabled={busy||historical||!!row.creativeFeedback} onClick={()=>edit({creativeFeedback:row.note,choice:"Revise"})}>Copy private note for review before sharing</button>}
+        {previous&&!historical&&!row.creativeFeedback&&<button disabled={busy} onClick={reuseEarlierNote}>
+          Copy matching note from revision {previous.revision} for review
+        </button>}
         <label>Private revision note (Ops only)<input disabled={busy||historical} maxLength={1500} value={row.note} onChange={e=>edit({note:e.target.value,choice:"Revise"})}/></label>
-        <div className={styles.reviewActions}><nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&!row.body.trim()} aria-pressed={row.choice===choice} onClick={()=>choice==="Keep"?void save({...row,choice,creativeFeedback:""}):edit({choice})}>{choice==="Revise"?"Request changes":choice}</button>)}</nav>
+        <div className={styles.reviewActions}><nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&(!row.body.trim()||row.choice==="Keep"&&!dirty)} aria-pressed={row.choice===choice} onClick={()=>choice==="Keep"?void save({...row,choice,creativeFeedback:""}):edit({choice})}>{choice==="Revise"?"Request changes":choice}</button>)}</nav>
         <button disabled={busy||!dirty||historical} onClick={()=>save()}>{row.choice==="Revise"?"Save and share request with Studio":"Save review"}</button>
         {dirty&&<button disabled={busy} onClick={()=>{setDirty(false);location.reload()}}>Discard and reload</button>}</div>
         {row.choice==="Keep"&&!dirty&&!historical&&<StudioHandoff key={pkg.digest+row.draft+row.version} single={row}
