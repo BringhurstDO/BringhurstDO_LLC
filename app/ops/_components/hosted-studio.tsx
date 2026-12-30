@@ -73,6 +73,7 @@ export function HostedStudio({packages}:{packages:PackageRow[]}){
         body:JSON.stringify({...row,digest:pkg.digest})});
       if(!response.ok)throw Error();
       const {version}=await response.json();
+      window.dispatchEvent(new Event("marketing-review-saved"));
       setRows(rows.map((r,i)=>i===index?{...r,version}:r));setDirty(false);setMessage("Saved to private review.");
     }catch{setMessage("Save blocked. Copy your changes before refreshing to check for a newer decision or revision.")}
     finally{setBusy(false)}

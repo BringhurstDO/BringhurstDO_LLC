@@ -1,9 +1,11 @@
+import { MarketingBadge } from "./marketing-badge";
 import Link from "next/link";
 import {
   BarChart3,
   FileText,
   FolderKanban,
   Home,
+  Inbox,
   FileInput,
   LockKeyhole,
   LogOut,
@@ -20,7 +22,7 @@ import { OpsDataLegend } from "@/app/ops/_components/ops-data-status";
 const navItems = [
   { href: "/ops", label: "Overview", icon: Home },
   { href: "/ops/content", label: "Content", icon: Megaphone },
-  ...(process.env.NODE_ENV === "development" ? [{ href: "/ops/studio", label: "Studio", icon: FolderKanban }] : []),
+  { href: "/ops/studio", label: "Marketing", icon: Inbox },
   { href: "/ops/metrics", label: "Metrics", icon: TrendingUp },
   { href: "/ops/accounts", label: "Accounts", icon: NotebookTabs },
   { href: "/ops/reports", label: "Reports", icon: FileText },
@@ -72,6 +74,7 @@ export function OpsTopNav() {
             >
               <item.icon className="h-4 w-4" aria-hidden />
               {item.label}
+              {item.href === "/ops/studio" && process.env.VERCEL_ENV === "production" && <MarketingBadge />}
             </Link>
           ))}
           {/* Full-page navigation (not next/link) so the browser handles the

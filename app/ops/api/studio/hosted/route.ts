@@ -1,10 +1,11 @@
-import {listPackages,readPart,saveReview,reviews} from "@/lib/ops/hosted-store";
+import {pendingCreatives,listPackages,readPart,saveReview,reviews} from "@/lib/ops/hosted-store";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"};
 export async function GET(request:Request){
   if(process.env.VERCEL_ENV!=="production")return new Response(null,{status:404});
   const query=new URL(request.url).searchParams;
   try{
+    if(query.has("pending"))return Response.json({count:await pendingCreatives()},{headers});
     const rows=await listPackages();
     const row=rows.find(r=>r.digest===query.get("digest"));
     if(!row)return new Response(null,{status:404});

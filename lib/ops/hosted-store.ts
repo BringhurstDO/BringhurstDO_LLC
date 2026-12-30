@@ -84,3 +84,22 @@ export async function saveReview(input:unknown){
 export async function reviews(digest:string){
   return db().query("select distinct on (draft) draft,body,note,choice,version from themela_drafts.review where digest=$1 order by draft,version desc",[hex.parse(digest)]);
 }
+
+// A single creative stays open until all its destination captions have decisions.
+export async function pendingCreatives() {
+  const [row] = await db().query(`
+    with current_packages as (
+      select distinct on (package) digest, manifest
+      from themela_drafts.packages order by package, revision desc
+    )
+    select count(distinct (p.digest, d->'media'))::int as pending
+    from current_packages p
+    cross join lateral jsonb_array_elements(p.manifest->'drafts') d
+    where coalesce((
+      select r.choice from themela_drafts.review r
+      where r.digest = p.digest and r.draft = d->>'id'
+      order by r.version desc limit 1
+    ), 'Draft') = 'Draft'
+  `);
+  return Number(row.pending);
+}
