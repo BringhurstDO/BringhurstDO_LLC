@@ -193,8 +193,7 @@ export function PublishCalendarPanel({
   } | null>(null);
   const [runningAutopublish, setRunningAutopublish] = useState(false);
   const [runningXMetricsRefresh, setRunningXMetricsRefresh] = useState(false);
-  const [enableAutopublishOnApprove, setEnableAutopublishOnApprove] =
-    useState(false);
+
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [draftEdit, setDraftEdit] = useState<CalendarDraftEditState | null>(null);
 
@@ -502,6 +501,11 @@ export function PublishCalendarPanel({
         socialAccountStatusForTarget(target)?.connected,
     );
 
+    if (!canAutopublish || !autopublishStatus?.enabled || !row.suggestedScheduledFor ||
+        row.postStatus==="posted" || autopublishDraftMissedWindow({...row,autopublishEnabled:true,draftStatus:"approved"})) {
+      setIssues(["Scheduling unavailable. Check the destination, scheduler and future time. No approval was saved."]);
+      return;
+    }
     updateRecord(row.contentPackageId, (record) => ({
       ...record,
       contentPackage: {
@@ -513,8 +517,7 @@ export function PublishCalendarPanel({
           ? {
               ...draft,
               autopublishEnabled:
-                canAutopublish &&
-                (enableAutopublishOnApprove || draft.autopublishEnabled),
+                canAutopublish,
               status: "approved" as PlatformDraftStatus,
               updatedAt: new Date().toISOString(),
             }
@@ -522,7 +525,7 @@ export function PublishCalendarPanel({
       ),
     }));
     setMessage(
-      enableAutopublishOnApprove && canAutopublish
+      canAutopublish
         ? `Approved and enabled autopublish for ${row.accountName} / ${row.platform}.`
         : `Approved ${row.accountName} / ${row.platform} draft.`,
     );
@@ -1536,13 +1539,13 @@ export function PublishCalendarPanel({
             {isEditing ? "Editing" : "Edit"}
           </button>
 
-          {row.draftStatus !== "approved" ? (
+          {!isPosted && (row.draftStatus !== "approved" || !row.autopublishEnabled) ? (
             <button
               type="button"
               onClick={() => approveDraft(row)}
               className="inline-flex h-9 items-center rounded-md border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
             >
-              Approve
+              Approve and schedule
             </button>
           ) : null}
 
@@ -1689,16 +1692,7 @@ export function PublishCalendarPanel({
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <label className="flex h-9 items-center gap-2 self-end text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={enableAutopublishOnApprove}
-                onChange={(event) =>
-                  setEnableAutopublishOnApprove(event.target.checked)
-                }
-              />
-              Autopublish when approving
-            </label>
+            <span className="text-sm">Approve and schedule authorizes automatic publication at the displayed time.</span>
 
             {autopublishStatus?.enabled ? (
               <button

@@ -31,6 +31,8 @@ import {
   prepareSeriesPublishableBody,
   sanitizePublishableBody,
 } from "@/lib/ops/publishable-copy";
+import { zonedIso } from "@/lib/ops/studio-week";
+import { OPS_SCHEDULE_BUCKETS } from "@/lib/ops/platform-schedule-defaults";
 import { platformSupportsAutopublish } from "@/lib/ops/autopublish-platforms";
 import {
   countRebalancedDrafts,
@@ -192,7 +194,7 @@ export function ContentSeriesBuilder({
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [seriesAutopublish, setSeriesAutopublish] = useState(false);
+  const seriesAutopublish = storageIsDatabase;
   const [summaryFileName, setSummaryFileName] = useState("");
   const [planLoading, setPlanLoading] = useState(false);
   const [schedulePlan, setSchedulePlan] = useState<OpsAiSeriesPlan | null>(null);
@@ -595,6 +597,16 @@ export function ContentSeriesBuilder({
   async function saveSeriesPackage({
     redirectToCalendar = false,
   }: { redirectToCalendar?: boolean } = {}) {
+    if(storageIsDatabase && proposals.some(p=>{
+      if(!approvedProposalIds.has(p.proposalId))return false;
+      const target=publicationTargets.find(t=>t.id===p.publicationTargetId);
+      if(!target||targetIsBlocked(target)||!platformSupportsAutopublish(target.platform)||!p.suggestedScheduledFor)return true;
+      const time=OPS_SCHEDULE_BUCKETS.find(b=>b.id===platformScheduleBucketId(target.platform))?.localTime;
+      return !time||!(Date.parse(zonedIso(p.suggestedScheduledFor,time))>Date.now());
+    })){
+      setIssues(["Choose a supported active destination and future time for each approved post. Nothing saved."]);
+      return;
+    }
     const baseIssues: string[] = [];
 
     if (!seriesTitle.trim()) {
@@ -1280,22 +1292,7 @@ export function ContentSeriesBuilder({
           </div>
         </div>
 
-        <label className="mt-4 flex items-start gap-3 rounded-md border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950">
-          <input
-            type="checkbox"
-            checked={seriesAutopublish}
-            onChange={(event) => setSeriesAutopublish(event.target.checked)}
-            className="mt-1"
-          />
-          <span>
-            <span className="font-semibold">Enable autopublish for this series</span>
-            <span className="mt-1 block text-xs leading-5 text-violet-900">
-              Sets autopublish on LinkedIn, X, Facebook, and Instagram drafts after
-              save. Drafts must still be approved before the daily cron can publish
-              them.
-            </span>
-          </span>
-        </label>
+        <p>Sending approved posts to the calendar authorizes automatic publication at the displayed times. Unapproved posts remain drafts.</p>
 
         <div className="mt-5 flex flex-wrap gap-3">
           <button
@@ -1381,7 +1378,7 @@ export function ContentSeriesBuilder({
                 className="inline-flex h-10 items-center gap-2 rounded-md bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-400"
               >
                 <Save className="h-4 w-4" aria-hidden />
-                {saving ? "Saving…" : "Save & open calendar"}
+                {saving ? "Saving…" : storageIsDatabase&&approvedProposalIds.size ? "Send approved posts to scheduler" : "Save & open calendar"}
               </button>
               <button
                 type="button"
@@ -1389,7 +1386,7 @@ export function ContentSeriesBuilder({
                 onClick={() => void saveSeriesPackage()}
                 className="inline-flex h-10 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {saving ? "Saving…" : storageIsDatabase ? "Save only" : "Save locally"}
+                {saving ? "Saving…" : storageIsDatabase ? approvedProposalIds.size ? "Save and schedule approved posts" : "Save only" : "Save locally"}
               </button>
             </div>
           </div>

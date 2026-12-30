@@ -16,7 +16,7 @@ async function backup(){
     await writeFile(file,Buffer.concat(parts),{flag:"wx"});
     const restored=await parseStudioArchive(new Blob([await readFile(file)]));
     if(restored.digest!==pkg.digest||restored.packageId!==pkg.id||restored.revision!==pkg.revision)throw Error("Integrity");
-    const rows=await db().query("select draft,version,choice,body,note,changed from themela_drafts.review where digest=$1 order by draft,version",[pkg.digest]);
+    const rows=await db().query("select draft,version,choice,body,note,reason,creative_feedback,changed from themela_drafts.review where digest=$1 order by draft,version",[pkg.digest]);
     const review=join(dir,pkg.digest+".json");
     await writeFile(review,JSON.stringify(rows),{flag:"wx",mode:0o600});
     const bytes=await readFile(review);

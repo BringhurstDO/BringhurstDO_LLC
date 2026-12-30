@@ -334,6 +334,11 @@ export async function runScheduledAutopublish(
     await adapter.saveContentPackages(records);
   }
 
+  if(trigger==="cron"&&process.env.VERCEL_ENV==="production"){
+    try{await (await import("./studio-dispatch")).dispatchStudio(bucketId)}
+    catch{console.error("Studio dispatch unavailable. Check Marketing calendar.")}
+  }
+
   const publishedCount = draftResults.filter(
     (result) => result.status === "published",
   ).length;

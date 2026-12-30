@@ -1,7 +1,7 @@
 "use client";
 
 import {StudioHandoff} from "./studio-handoff";
-import {reasons} from "@/lib/ops/studio-feedback";
+import {creativeFeedback,reasons} from "@/lib/ops/studio-feedback";
 import {proposalPlan} from "@/lib/ops/studio-proposals";
 import {useEffect,useState} from "react";
 import {announcement,carousel,destinations,intents} from "@/lib/ops/studio-five";
@@ -10,7 +10,7 @@ import {claimIssue} from "@/lib/ops/studio-planning";
 import {Media} from "./studio-media";
 import styles from "./studio.module.css";
 
-type RecordRow={reason?:typeof reasons[number];draft:string;choice:"Draft"|"Keep"|"Revise"|"Skip";body:string;note:string;version:number};
+type RecordRow={creativeFeedback?:string;reason?:typeof reasons[number];draft:string;choice:"Draft"|"Keep"|"Revise"|"Skip";body:string;note:string;version:number};
 type PackageRow={id:string;digest:string;revision:number;parts:number;received:number};
 const endpoint="/ops/api/studio/hosted";
 type RequestRow={digest:string;draft:string};
@@ -77,20 +77,23 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
   function edit(patch:Partial<RecordRow>){
     setRows(rows.map((r,i)=>i===index?{...r,...patch}:r));setDirty(true);setMessage("Unsaved changes");
   }
-  async function save(){
+  async function save(decision:RecordRow=row){
     if(!pkg||busy||historical)return;
+    if(decision.choice==="Revise"&&!creativeFeedback.safeParse(decision.creativeFeedback??"").success){
+      setMessage("Remove sensitive or unsupported material from Creative feedback for Studio. Keep private details in Ops.");return;
+    }
     setBusy(true);
     try{
       const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},mode:"same-origin",
-        body:JSON.stringify({...row,reason:row.choice==="Revise"?row.reason??reasons[0]:undefined,digest:pkg.digest})});
+        body:JSON.stringify({...decision,reason:decision.choice==="Revise"?decision.reason??reasons[0]:undefined,digest:pkg.digest})});
       if(!response.ok)throw Error();
       const {version}=await response.json();
       setRefresh(n=>n+1);
       window.dispatchEvent(new Event("marketing-review-saved"));
-      setRows(rows.map((r,i)=>i===index?{...r,version}:r));setDirty(false);setMessage(row.choice==="Revise"?"Queued for Studio pickup. Private note stays in Ops.":"Review saved. Nothing sent to scheduler.");
+      setRows(rows.map((r,i)=>i===index?{...decision,version}:r));setDirty(false);setMessage(decision.choice==="Revise"?"Queued for Studio pickup. Private note stays in Ops.":"Review saved. Nothing sent to scheduler.");
       setRequests(previous=>{
-        const rest=previous.filter(r=>r.digest!==pkg.digest||r.draft!==row.draft);
-        return row.choice==="Revise"?[...rest,{digest:pkg.digest,draft:row.draft}]:rest;
+        const rest=previous.filter(r=>r.digest!==pkg.digest||r.draft!==decision.draft);
+        return decision.choice==="Revise"?[...rest,{digest:pkg.digest,draft:decision.draft}]:rest;
       });
     }catch{setMessage("Save blocked. Copy your changes before refreshing to check for a newer decision or revision.")}
     finally{setBusy(false)}
@@ -106,7 +109,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
   );
   return <main className={styles.studio}>
     <header><div><small>THEMELA HEALTH · PRIVATE REVIEW</small><h1>Marketing inbox</h1>
-      <p>{active.length} collections · Drafts only · Publishing locked</p></div></header>
+      <p>{active.length} collections · Keep saves a draft. Send to scheduler authorizes publication.</p></div></header>
     <p>Keep records an editorial preference only. Check release status, clinical meaning and rights before use.</p>
     <nav aria-label="Upcoming week">
       <strong>Review week of {plan.start}</strong>
@@ -119,10 +122,10 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
     <p>Each Monday (New York time), the next proposal becomes the badge week. {plan.remaining} more weeks in reserve.</p>
     <section className="rounded-xl border border-teal-200 bg-teal-50 p-4">
       <StudioHandoff disabled={dirty||busy} refresh={refresh} proposal={current&&[...weekly,...following].includes(current)?current.digest:undefined}/>
-      <p>Keep saves this caption for a later approval. No account or time is assigned. Skip sets this caption aside.</p>
+      <p>Check the proposed account and time before sending. Skip sets this caption aside.</p>
       <details>
         <summary className="cursor-pointer font-semibold">Revision queue · {requests.length} captions</summary>
-        <p>Choose Request changes and save. Open a request here to review the private note. Only the selected reason and draft identifiers enter the Studio feed. Pickup requires the local relay. Save a different decision to close the request.</p>
+        <p>Choose Request changes and save. Open a request here to review the private note. Only the selected reason, draft identifiers and Creative feedback for Studio are shared. Pickup requires the local relay. Save a different decision to close the request.</p>
         <nav>{requests.map(r=>{
           const source=active.find(p=>p.digest===r.digest);
           return source&&<button key={r.digest+r.draft} disabled={dirty||busy} onClick={()=>open(source,r.draft)}>{label(source)} · {r.draft}</button>;
@@ -140,7 +143,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
     {packages.length>active.length&&<details><summary>Earlier revisions · read only</summary>
       {packages.filter(p=>!active.includes(p)).map(p=><button key={p.digest} disabled={dirty||busy} onClick={()=>open(p)}>{label(p)} · r{p.revision}</button>)}
     </details>}
-    <details><summary>Destination verification · All publishing locked</summary>
+    <details><summary>Destination verification</summary>
       <p>Campaign landing page · https://themelahealth.com/ · Historical SyncSOAP links unchanged.</p>
       <button disabled={busy||dirty} onClick={verify}>Check provider identities</button>
       {checks.map(c=><p key={c.intent}>{intents[c.intent]} · {c.status}</p>)}
@@ -167,10 +170,20 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
             {reasons.map(reason=><option key={reason}>{reason}</option>)}
           </select>
         </label>
-        <label>Private revision note<input disabled={busy||historical} maxLength={1500} value={row.note} onChange={e=>edit({note:e.target.value,choice:"Revise"})}/></label>
-        <div className={styles.reviewActions}><nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&!row.body.trim()} aria-pressed={row.choice===choice} onClick={()=>edit({choice})}>{choice==="Revise"?"Request changes":choice}</button>)}</nav>
-        <button disabled={busy||!dirty||historical} onClick={save}>{row.choice==="Revise"?"Save revision request":"Save review"}</button>
+        <label>Creative feedback for Studio
+          <small className="block">Shared with Themela Studio when you save a revision request. Use publicly shareable instructions only.</small>
+          <textarea rows={3} maxLength={1500} disabled={busy||historical} value={row.creativeFeedback??""}
+            placeholder="Show the encounter dashboard before the SOAP draft."
+            onChange={e=>edit({creativeFeedback:e.target.value,choice:"Revise"})}/>
+        </label>
+        {row.note&&<button disabled={busy||historical||!!row.creativeFeedback} onClick={()=>edit({creativeFeedback:row.note,choice:"Revise"})}>Copy private note for review before sharing</button>}
+        <label>Private revision note (Ops only)<input disabled={busy||historical} maxLength={1500} value={row.note} onChange={e=>edit({note:e.target.value,choice:"Revise"})}/></label>
+        <div className={styles.reviewActions}><nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&!row.body.trim()} aria-pressed={row.choice===choice} onClick={()=>choice==="Keep"?void save({...row,choice,creativeFeedback:""}):edit({choice})}>{choice==="Revise"?"Request changes":choice}</button>)}</nav>
+        <button disabled={busy||!dirty||historical} onClick={()=>save()}>{row.choice==="Revise"?"Save and share request with Studio":"Save review"}</button>
         {dirty&&<button disabled={busy} onClick={()=>{setDirty(false);location.reload()}}>Discard and reload</button>}</div>
+        {row.choice==="Keep"&&!dirty&&!historical&&<StudioHandoff key={pkg.digest+row.draft+row.version} single={row}
+          proposal={current&&[...weekly,...following].includes(current)?current.digest:undefined}
+          disabled={busy} refresh={refresh}/>}
       </section>
     </div>}
   </main>;
