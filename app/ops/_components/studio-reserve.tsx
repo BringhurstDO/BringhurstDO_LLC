@@ -86,7 +86,7 @@ export function Reserve({packages,refresh,history,setHistory}:{history:Candidate
       <select aria-label="Reserve brand" value={brand} onChange={e=>{setPlanning(false);setBrand(e.target.value as Brand);start();setQuery("")}}>
         {(Object.keys(brands) as Brand[]).map(b=><option key={b} value={b}>{brands[b].label}</option>)}
       </select>
-      {brand==="themela-health" ? <strong>{coverage.filter(w=>w.length).length} of 13 review weeks populated · {rows.filter(r=>r.review.choice==="Keep").length} kept</strong> : <strong>{brand==="syncsafe"?"SyncSafety · Planning paused":"BringhurstDO · Project reposts and research only"}</strong>}
+      {brand==="themela-health" ? <strong>{coverage.filter(w=>w.length).length} of 13 review weeks populated · {rows.filter(r=>r.review.choice==="Keep").length} kept</strong> : <strong>{brand==="syncsafe"?"SyncSafe · Planning paused":"BringhurstDO · Project reposts and research only"}</strong>}
     </div>
     <nav className={styles.tabs}>
       <button aria-pressed={!planning} onClick={()=>setPlanning(false)}>Source library</button>

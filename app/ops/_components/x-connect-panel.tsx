@@ -193,16 +193,23 @@ export function XConnectPanel({ connectError, connectResult }: XConnectPanelProp
   const connectedCount = accounts.filter((account) => account.connected).length;
 
   return (
+    <details className="connectionCard" data-network="x" open={Boolean(connectResult || connectError || actionError)}>
+      <summary>
+        <b aria-hidden>X</b>
+        <strong>X</strong>
+        <span data-attention={Boolean(actionError || connectError || (!loading && !configured))}>{loading ? "Checking…" : actionError || connectError ? "Needs attention" : !status ? "Status unavailable" : !configured ? "Setup required" :
+          `${accounts.filter(a=>a.connected).length} of ${accounts.length} connected`}</span>
+      </summary>
     <OpsPanel
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <LiveDataBadge label="Live · Phase 9" />
+          <LiveDataBadge label="Connection status" />
           <span className="text-sm font-semibold text-slate-700">
             {connectedCount}/{accounts.length || 0} connected
           </span>
         </div>
       }
-      eyebrow="Phase 9"
+      eyebrow="Account access"
       title="X Publishing"
     >
       <div className="flex flex-col gap-4">
@@ -281,5 +288,6 @@ export function XConnectPanel({ connectError, connectResult }: XConnectPanelProp
         </p>
       </div>
     </OpsPanel>
+    </details>
   );
 }

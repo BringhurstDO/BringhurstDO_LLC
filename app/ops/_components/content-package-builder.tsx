@@ -1,5 +1,8 @@
 "use client";
 
+import {ComposerSteps} from "./composer-steps";
+import {products as productNames} from "@/lib/ops/product-view";
+
 import {
   type ChangeEvent,
   useCallback,
@@ -1209,7 +1212,7 @@ export function ContentPackageBuilder({
     : "Storage mode: local browser";
   const storageWarning = storageIsDatabase
     ? "Content packages are saved through the protected Ops Postgres adapter. Keep JSON exports as a backup until database backups and restore drills are verified."
-    : "Content packages are saved with the localStorage adapter on this device and browser. Export JSON before clearing browser data, switching devices, or testing in another browser.";
+    : "Export a backup before clearing browser data or switching devices.";
   const saveButtonLabel = isCreateFocus
     ? scheduledFor
       ? "Save And Schedule Post"
@@ -2877,145 +2880,12 @@ export function ContentPackageBuilder({
 
   return (
     <div className="grid min-w-0 max-w-full gap-6 overflow-x-clip">
-      <section className="rounded-lg border border-amber-200 bg-amber-50 p-5 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-700">
-              <Save className="h-4 w-4" />
-              {storageLabel}
-            </div>
-            <h2 className="mt-1 font-sans text-base font-semibold text-amber-950">
-              {storageIsDatabase
-                ? "Durable database persistence"
-                : "Browser-local persistence only"}
-            </h2>
-            <p className="mt-2 max-w-4xl text-sm leading-6 text-amber-900">
-              {storageWarning} No AI API, social API, OAuth, autoposting,
-              ad-spend mutation, or forbidden SyncSOAP data is connected.
-            </p>
-          </div>
-          <span className="inline-flex w-fit rounded-md border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-800">
-            {storageIsDatabase ? "Durable DB: active" : "Durable DB: not connected"}
-          </span>
-        </div>
-        {storageMessage ? (
-          <p className="mt-3 text-sm font-medium text-amber-900">{storageMessage}</p>
-        ) : null}
-      </section>
-
-      {isCreateFocus ? (
-        <section className="order-3 rounded-lg border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-200 p-5">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <CalendarClock className="h-4 w-4" aria-hidden />
-              Schedule And Save
-            </div>
-            <h2 className="mt-1 font-sans text-base font-semibold text-slate-950">
-              Finish This Post
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-slate-500">
-              Saving automatically creates the destination-specific records.
-              Add a date and window now, or leave the date blank to keep it as
-              an unscheduled draft.
-            </p>
-          </div>
-
-          <div className="grid gap-5 p-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                Publish date
-                <input
-                  type="date"
-                  min={currentCaptureDate()}
-                  disabled={!!studioRef}
-                  value={scheduledFor}
-                  onChange={(event) => setScheduledFor(event.target.value)}
-                  className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
-                />
-              </label>
-
-              <label className="grid gap-2 text-sm font-semibold text-slate-700">
-                Time window
-                <select
-                  value={scheduleBucketId}
-                  onChange={(event) =>
-                    setScheduleBucketId(
-                      event.target.value as OpsScheduleBucketId,
-                    )
-                  }
-                  className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
-                >
-                  {OPS_SCHEDULE_BUCKETS.map((bucket) => (
-                    <option key={bucket.id} value={bucket.id}>
-                      {bucket.localTime} - {bucket.label}
-                    </option>
-                  ))}
-                </select>
-                <span className="text-xs font-normal text-slate-500">
-                  {DEFAULT_OPS_SCHEDULE_TIMEZONE}; Sundays are unavailable.
-                </span>
-              </label>
-            </div>
-
-            <label className="flex items-start gap-3 border-l-4 border-violet-400 bg-violet-50 p-4 text-sm text-violet-950">
-              <input
-                type="checkbox"
-                disabled={!!studioRef}
-                checked={autopublishEnabled}
-                onChange={(event) =>
-                  setAutopublishEnabled(event.target.checked)
-                }
-                className="mt-1 h-4 w-4"
-              />
-              <span>
-                <span className="flex items-center gap-2 font-semibold">
-                  <Sparkles className="h-4 w-4" aria-hidden />
-                  Approve and publish automatically
-                </span>
-                <span className="mt-1 block leading-6 text-violet-800">
-                  Applies only to supported connected social platforms. Without
-                  this selection, the post remains scheduled for manual review.
-                </span>
-              </span>
-            </label>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={saveContentPackage}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-700"
-              >
-                <Save className="h-4 w-4" aria-hidden />
-                {saveButtonLabel}
-              </button>
-              <p className="text-sm text-slate-500">{saveButtonHelper}</p>
-            </div>
-
-            {saveMessage ? (
-              <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium leading-6 text-emerald-800">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                {saveMessage}
-              </div>
-            ) : null}
-
-            {saveIssues.length > 0 ? (
-              <div className="grid gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-                <div className="flex items-start gap-3 font-medium">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                  Fix these before saving.
-                </div>
-                <ul className="space-y-2">
-                  {saveIssues.slice(0, 12).map((issue) => (
-                    <li key={issue}>{issue}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
-      <section
+      {isCreateFocus && <ComposerSteps/>}
+      <aside className="saveNotice">
+        <strong>{storageLabel}</strong> {storageWarning}
+        {storageMessage && <p role="status">{storageMessage}</p>}
+      </aside>
+      <section id="compose"
         className={`${isCreateFocus ? "order-1" : ""} rounded-lg border border-slate-200 bg-white shadow-sm`}
       >
         <div className="border-b border-slate-200 p-5">
@@ -3024,7 +2894,7 @@ export function ContentPackageBuilder({
             Source Update
           </div>
           <h2 className="mt-1 font-sans text-base font-semibold text-slate-950">
-            Enter One Metadata-Only Update
+            Compose your post
           </h2>
         </div>
         <div className="grid gap-5 p-5">
@@ -3040,7 +2910,7 @@ export function ContentPackageBuilder({
               >
                 {projects.map((project) => (
                   <option key={project.id} value={project.id}>
-                    {project.name}
+                    {productNames[project.id]}
                   </option>
                 ))}
               </select>
@@ -3079,7 +2949,7 @@ export function ContentPackageBuilder({
             <input
               value={sourceTitle}
               onChange={(event) => setSourceTitle(event.target.value)}
-              placeholder="Example: SyncSOAP beta positioning update"
+              placeholder="Example: Themela Health product update"
               className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
             />
           </label>
@@ -3145,6 +3015,7 @@ export function ContentPackageBuilder({
               }}
             />
           ) : null}
+          <details className="opsFold"><summary>Hashtags, mentions and internal notes · {socialMentions.length} mentions</summary>
 
           <div className="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
             <div>
@@ -3160,7 +3031,7 @@ export function ContentPackageBuilder({
               <input
                 value={requiredHashtagText}
                 onChange={(event) => setRequiredHashtagText(event.target.value)}
-                placeholder="#AMIA2026 #SyncSOAP #HealthcareAI"
+                placeholder="#ThemelaHealth #HealthcareAI"
                 className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
               />
             </label>
@@ -3308,7 +3179,12 @@ export function ContentPackageBuilder({
               className="min-h-20 rounded-lg border border-slate-300 bg-white p-3 text-sm leading-6 text-slate-800"
             />
           </label>
-
+          </details>
+        </div>
+      </section>
+      <div id="customize" className={isCreateFocus?"order-2":""}>
+        <details className="opsFold" hidden={Boolean(studioRef)}>
+          <summary>Customize media · {packageSocialImage?"Image selected":"Optional"}</summary>
           {!studioRef && <OpsPackageSocialImagePanel
             assetLocation={packageSocialImage}
             onChange={handlePackageSocialImageChange}
@@ -3326,8 +3202,8 @@ export function ContentPackageBuilder({
             onOverlayPresetChange={setOverlayPreset}
             onOverlayTextScaleChange={setOverlayTextScale}
           />}
-        </div>
-      </section>
+        </details>
+      </div>
 
       <div className={isCreateFocus ? "order-3" : ""}>
         <StudioWeekImport
@@ -3709,7 +3585,7 @@ export function ContentPackageBuilder({
                 <option value="all">all</option>
                 {projects.map((project) => (
                   <option key={project.id} value={project.id}>
-                    {project.name}
+                    {productNames[project.id]}
                   </option>
                 ))}
               </select>
@@ -3831,14 +3707,15 @@ export function ContentPackageBuilder({
       >
         <div className="border-b border-slate-200 p-5">
           <h2 className="font-sans text-base font-semibold text-slate-950">
-            Select Products, Accounts, And Platforms
+            Choose destinations · {selectedTargets.length} selected
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Targets are manual-only publication destinations. No posting or ad
-            spend API is connected.
+            Select each publishing account explicitly. Check the account name before saving.
           </p>
         </div>
-        <div className="grid gap-3 p-5 lg:grid-cols-2">
+        <details className="destinationList">
+          <summary>Choose accounts and platforms</summary>
+          <div className="grid gap-3 p-5 lg:grid-cols-2">
           {publicationTargets.map((target) => {
             const blocked = targetIsBlocked(target);
 
@@ -3877,8 +3754,121 @@ export function ContentPackageBuilder({
               </label>
             );
           })}
-        </div>
+          </div>
+        </details>
       </section>
+      {isCreateFocus ? (
+        <section id="review" className="order-3 rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-200 p-5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <CalendarClock className="h-4 w-4" aria-hidden />
+              Schedule And Save
+            </div>
+            <h2 className="mt-1 font-sans text-base font-semibold text-slate-950">
+              Review and save
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-slate-500">
+              <strong className="block mb-2">{selectedTargets.length ? selectedTargets.map(t=>t.accountName+" · "+t.platform).join(" / ") : "No publishing destinations selected."}</strong>
+              Saving automatically creates the destination-specific records.
+              Add a date and window now, or leave the date blank to keep it as
+              an unscheduled draft.
+            </p>
+          </div>
+
+          <div className="grid gap-5 p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                Publish date
+                <input
+                  type="date"
+                  min={currentCaptureDate()}
+                  disabled={!!studioRef}
+                  value={scheduledFor}
+                  onChange={(event) => setScheduledFor(event.target.value)}
+                  className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                />
+              </label>
+
+              <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                Time window
+                <select
+                  value={scheduleBucketId}
+                  onChange={(event) =>
+                    setScheduleBucketId(
+                      event.target.value as OpsScheduleBucketId,
+                    )
+                  }
+                  className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                >
+                  {OPS_SCHEDULE_BUCKETS.map((bucket) => (
+                    <option key={bucket.id} value={bucket.id}>
+                      {bucket.localTime} - {bucket.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-xs font-normal text-slate-500">
+                  {DEFAULT_OPS_SCHEDULE_TIMEZONE}; Sundays are unavailable.
+                </span>
+              </label>
+            </div>
+
+            <label className="flex items-start gap-3 border-l-4 border-violet-400 bg-violet-50 p-4 text-sm text-violet-950">
+              <input
+                type="checkbox"
+                disabled={!!studioRef}
+                checked={autopublishEnabled}
+                onChange={(event) =>
+                  setAutopublishEnabled(event.target.checked)
+                }
+                className="mt-1 h-4 w-4"
+              />
+              <span>
+                <span className="flex items-center gap-2 font-semibold">
+                  <Sparkles className="h-4 w-4" aria-hidden />
+                  Approve and publish automatically
+                </span>
+                <span className="mt-1 block leading-6 text-violet-800">
+                  Applies only to supported connected social platforms. Without
+                  this selection, the post remains scheduled for manual review.
+                </span>
+              </span>
+            </label>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <button
+                type="button"
+                onClick={saveContentPackage}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-700"
+              >
+                <Save className="h-4 w-4" aria-hidden />
+                {saveButtonLabel}
+              </button>
+              <p className="text-sm text-slate-500">{saveButtonHelper}</p>
+            </div>
+
+            {saveMessage ? (
+              <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium leading-6 text-emerald-800">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                {saveMessage}
+              </div>
+            ) : null}
+
+            {saveIssues.length > 0 ? (
+              <div className="grid gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+                <div className="flex items-start gap-3 font-medium">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  Fix these before saving.
+                </div>
+                <ul className="space-y-2">
+                  {saveIssues.slice(0, 12).map((issue) => (
+                    <li key={issue}>{issue}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <section
         className={`${isCreateFocus ? "hidden" : ""} rounded-lg border border-slate-200 bg-white shadow-sm`}

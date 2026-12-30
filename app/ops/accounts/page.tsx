@@ -144,7 +144,7 @@ export default async function OpsAccountsPage({
       <OpsPageHeader
         eyebrow="Account registry"
         title="Accounts"
-        description="Manual registry for project and founder accounts. This stores public account context only, not credentials or private platform data."
+        description="Open a platform to manage connections. Directory entries describe accounts and do not grant posting access."
       />
 
       <div className={`${opsShellClass} grid gap-6 py-6`}>
@@ -155,10 +155,6 @@ export default async function OpsAccountsPage({
           <BoundaryPill>Manual approval before spending</BoundaryPill>
         </div>
 
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-1">
-          <div className="flex justify-end p-3 pb-0">
-            <LiveDataBadge label="Live · Phase 7" />
-          </div>
           <LinkedInConnectPanel
             connectResult={connectResult}
             connectError={connectError}
@@ -166,16 +162,10 @@ export default async function OpsAccountsPage({
             connectErrorCode={connectErrorCode}
             connectErrorHint={connectErrorHint}
           />
-        </div>
-
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-1">
           <XConnectPanel
             connectError={xConnectError}
             connectResult={xConnectResult}
           />
-        </div>
-
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-1">
           <MetaConnectPanel
             connectError={metaConnectError}
             connectErrorAccount={metaConnectErrorAccount}
@@ -185,11 +175,11 @@ export default async function OpsAccountsPage({
             connectResultCount={metaConnectResultCount}
             connectSkippedCount={metaConnectSkippedCount}
           />
-        </div>
 
+        <details className="opsFold"><summary>Publishing permissions and readiness</summary>
         <OpsPanel
           title="Connection Readiness"
-          eyebrow="Preflight · Phase 8E"
+          eyebrow="Publishing checks"
           actions={<LiveDataBadge label="Applicable checklist" />}
         >
           <p className="text-sm leading-6 text-slate-600">
@@ -248,7 +238,8 @@ export default async function OpsAccountsPage({
             ))}
           </div>
         </OpsPanel>
-
+        </details>
+        <details className="opsFold"><summary>Account directory · {projectAccounts.length} project and {founderAccounts.length} founder accounts</summary>
         <StaticConfigShell title="Account registry metadata">
         <OpsPanel title="Account Status Labels" eyebrow="Basic labels">
           <div className="flex flex-wrap gap-2">
@@ -266,13 +257,13 @@ export default async function OpsAccountsPage({
         </OpsPanel>
 
         <OpsPanel title="Project Accounts" eyebrow={`${projectAccounts.length} rows`}>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid items-start gap-3 lg:grid-cols-2">
             {projectAccounts.map((account) => (
-              <article
+              <details
                 key={account.id}
-                className="rounded-lg border border-slate-200 bg-slate-50 p-4"
+                className="directoryRow rounded-lg border border-slate-200 bg-slate-50 p-4"
               >
-                <div className="flex items-start justify-between gap-3">
+                <summary className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
                       <ExternalLink className="h-4 w-4 text-slate-500" />
@@ -285,7 +276,7 @@ export default async function OpsAccountsPage({
                     </p>
                   </div>
                   <StatusPill tone={account.statusTone}>{account.status}</StatusPill>
-                </div>
+                </summary>
 
                 <AccountFieldList account={account} />
 
@@ -313,19 +304,19 @@ export default async function OpsAccountsPage({
                     </p>
                   </div>
                 </div>
-              </article>
+              </details>
             ))}
           </div>
         </OpsPanel>
 
         <OpsPanel title="Founder Accounts" eyebrow={`${founderAccounts.length} rows`}>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid items-start gap-3 lg:grid-cols-2">
             {founderAccounts.map((account) => (
-              <article
+              <details
                 key={account.id}
-                className="rounded-lg border border-slate-200 bg-white p-4"
+                className="directoryRow rounded-lg border border-slate-200 bg-white p-4"
               >
-                <div className="flex items-start justify-between gap-3">
+                <summary className="flex items-start justify-between gap-3">
                   <div>
                     <h2 className="font-sans text-base font-semibold text-slate-950">
                       {account.name}
@@ -335,7 +326,7 @@ export default async function OpsAccountsPage({
                     </p>
                   </div>
                   <StatusPill tone={account.statusTone}>{account.status}</StatusPill>
-                </div>
+                </summary>
                 <AccountFieldList account={account} />
                 <p className="mt-4 text-sm leading-6 text-slate-700">
                   {account.purpose}
@@ -343,12 +334,13 @@ export default async function OpsAccountsPage({
                 <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">
                   {account.integrationPlaceholder}
                 </div>
-              </article>
+              </details>
             ))}
           </div>
         </OpsPanel>
         </StaticConfigShell>
-
+        </details>
+        <details className="opsFold"><summary>Social metric examples · Sample data</summary>
         <MockDataPanel
           phase="Phase 10"
           title="Social Metric Placeholder Coverage"
@@ -378,6 +370,7 @@ export default async function OpsAccountsPage({
             ))}
           </div>
         </MockDataPanel>
+        </details>
       </div>
     </main>
   );

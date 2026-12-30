@@ -32,15 +32,13 @@ export function OpsDataLegend() {
   );
 }
 
-export function MockDataBadge({
-  phase,
-}: {
+export function MockDataBadge({phase}: {
   phase?: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border-2 border-red-400 bg-red-100 px-2 py-1 text-xs font-bold uppercase tracking-wide text-red-900">
+    <span data-phase={phase} className="inline-flex items-center gap-1.5 rounded-md border-2 border-red-400 bg-red-100 px-2 py-1 text-xs font-bold uppercase tracking-wide text-red-900">
       <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      Mock — not connected{phase ? ` · ${phase}` : ""}
+      Sample · Not connected
     </span>
   );
 }
@@ -66,7 +64,7 @@ export function LiveDataBadge({ label = "Live data" }: { label?: string }) {
 export function MockDataBanner({
   phase,
   title = "Sample data only",
-  description = "Nothing here is connected to live APIs or Postgres metrics. Ignore numbers and narrative until Phase 10–11 wiring.",
+  description = "Example values only. No live data is included.",
 }: {
   description?: string;
   phase?: string;

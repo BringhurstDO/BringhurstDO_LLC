@@ -11,8 +11,8 @@ import type {
 } from "@/lib/ops/types";
 
 const projectOptions: { label: string; value: OpsProjectId }[] = [
-  { label: "SyncSOAP", value: "syncsoap" },
-  { label: "SyncSafety", value: "syncsafety" },
+  { label: "Themela Health", value: "syncsoap" },
+  { label: "SyncSafe", value: "syncsafety" },
   { label: "BringhurstDO", value: "bringhurstdo" },
 ];
 

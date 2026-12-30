@@ -123,9 +123,7 @@ export function ImportJsonPanel() {
             Metadata-only validation
           </div>
           <p className="mt-1">
-            This preview rejects unsafe keys and obvious unsafe values before any
-            imported rows render. It does not save data, publish content, call
-            APIs, or replace the mock dashboard.
+            Choose a dataset and paste up to 200 KB of JSON. The preview checks the structure and scans for sensitive fields locally.
           </p>
         </div>
       </div>
@@ -137,11 +135,11 @@ export function ImportJsonPanel() {
           onChange={(event) => setRawJson(event.target.value)}
           placeholder='Paste a JSON export, for example [{"id":"draft-example", ...}]'
           spellCheck={false}
-          className="min-h-72 resize-y rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs leading-5 text-slate-800 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
+          className="min-h-48 resize-y rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs leading-5 text-slate-800 shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
         />
       </label>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-4">
+      <div aria-live="polite" className="rounded-lg border border-slate-200 bg-white p-4">
         {!importState ? (
           <div className="flex items-start gap-3 text-sm leading-6 text-slate-600">
             <ClipboardPaste className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />

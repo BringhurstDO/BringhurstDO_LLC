@@ -6,10 +6,11 @@ import { opsDashboardData } from "@/lib/ops/mock-data";
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 
+import {selectedProduct} from "../../product";
 export default async function OpsPublishCalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ package?: string }>;
+  searchParams: Promise<{ package?: string; posted?:string }>;
 }) {
   const params = await searchParams;
   const storageMode =
@@ -23,7 +24,7 @@ export default async function OpsPublishCalendarPage({
     <main>
       {process.env.VERCEL_ENV==="production"&&<div className={opsShellClass}><StudioHandoff calendar/></div>}
       <OpsPageHeader
-        eyebrow="Phase 8B — publish calendar"
+        eyebrow="Publishing"
         title="Publish Calendar"
         description="See what to post when across saved content packages and series splits. Approve drafts, opt in to scheduled autopublish for connected platforms, or publish manually from the calendar."
       />
@@ -34,11 +35,13 @@ export default async function OpsPublishCalendarPage({
             {storageIsDatabase ? "Durable database save" : "Local browser save"}
           </BoundaryPill>
           <BoundaryPill>Manual publish always available</BoundaryPill>
-          <BoundaryPill>8C autopublish: approved + opt-in per draft</BoundaryPill>
+          <BoundaryPill>Autopublish: approved + opt-in per draft</BoundaryPill>
           <BoundaryPill>LinkedIn, X, Facebook, Instagram when connected</BoundaryPill>
         </div>
 
         <PublishCalendarPanel
+          product={await selectedProduct()}
+          initialIncludePosted={params.posted==="1"}
           initialPackageId={params.package ?? ""}
           initialRecords={[]}
           publicationTargets={publicationTargets}

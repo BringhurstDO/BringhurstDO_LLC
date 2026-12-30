@@ -1,11 +1,6 @@
 import { Activity, ClipboardCheck, DollarSign } from "lucide-react";
 
 import { ExportButtons } from "@/app/ops/_components/export-buttons";
-import {
-  MockDataBanner,
-  MockDataPanel,
-  mockDataInnerClass,
-} from "@/app/ops/_components/ops-data-status";
 import { OpsPageHeader, OpsPanel, opsShellClass, StatusPill } from "@/app/ops/_components/ops-ui";
 import {
   jsonExportFile,
@@ -17,8 +12,14 @@ import { opsDashboardData } from "@/lib/ops/mock-data";
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 
-export default function OpsProjectsPage() {
-  const { projectHealthSnapshots, projects } = opsDashboardData;
+import {products} from "@/lib/ops/product-view";
+import {selectedProduct} from "../product";
+export default async function OpsProjectsPage() {
+  const product=await selectedProduct();
+  const { projects } = opsDashboardData;
+  const projectHealthSnapshots = opsDashboardData.projectHealthSnapshots.filter(
+    snapshot => product === "all" || snapshot.projectId === product,
+  );
   const projectHealthExportFiles = [
     jsonExportFile("ops-project-health", "JSON", projectHealthSnapshots),
     markdownExportFile(
@@ -33,23 +34,21 @@ export default function OpsProjectsPage() {
       <OpsPageHeader
         eyebrow="Project health"
         title="Projects"
-        description="Mock project health snapshots (red) for layout preview. No live AWS or deploy APIs are connected."
+        description="Sample data only. Exports include the projects shown below."
       />
 
       <div className={`${opsShellClass} grid gap-6 py-6`}>
-        <MockDataBanner phase="Phase 11" />
 
-        <MockDataPanel
-          phase="Phase 11"
-          title="Project Health Snapshot Export"
+
+        <OpsPanel
+          title="Export project snapshots"
           eyebrow={`${projectHealthSnapshots.length} sample snapshots`}
           actions={<ExportButtons files={projectHealthExportFiles} />}
         >
           <p className="text-sm leading-6 text-slate-700">
-            Export layout for manual weekly review. Values are sample data until
-            live project feeds are wired.
+            These snapshots do not reflect live costs or deployment status.
           </p>
-        </MockDataPanel>
+        </OpsPanel>
 
         <div className="grid gap-6">
           {projectHealthSnapshots.map((snapshot) => {
@@ -58,12 +57,12 @@ export default function OpsProjectsPage() {
             return (
               <article
                 key={snapshot.id}
-                className={`${mockDataInnerClass} p-5 shadow-sm ring-2 ring-red-200/80`}
+                className="projectTile" data-product={snapshot.projectId}
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <h2 className="font-sans text-xl font-semibold text-slate-950">
-                      {snapshot.name}
+                      {products[snapshot.projectId]}
                     </h2>
                     <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
                       {project?.metadataBoundary}
@@ -80,7 +79,7 @@ export default function OpsProjectsPage() {
                 </div>
 
                 <div className="mt-5 grid gap-4 lg:grid-cols-[0.8fr_1.2fr_1fr]">
-                  <div className="rounded-lg border border-red-200 bg-red-50/50 p-4">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                     <div className="flex items-center gap-2 text-sm font-semibold text-slate-950">
                       <DollarSign className="h-4 w-4 text-slate-500" />
                       Monthly Cost Estimate
@@ -90,7 +89,7 @@ export default function OpsProjectsPage() {
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-red-200 bg-red-50/50 p-4">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                     <div className="flex items-center gap-2 text-sm font-semibold text-slate-950">
                       <Activity className="h-4 w-4 text-slate-500" />
                       Traction Notes
@@ -102,7 +101,7 @@ export default function OpsProjectsPage() {
                     </ul>
                   </div>
 
-                  <div className="rounded-lg border border-red-200 bg-red-50/50 p-4">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                     <div className="flex items-center gap-2 text-sm font-semibold text-slate-950">
                       <ClipboardCheck className="h-4 w-4 text-slate-500" />
                       Next Action
@@ -117,14 +116,14 @@ export default function OpsProjectsPage() {
           })}
         </div>
 
-        <OpsPanel title="Integration Boundary">
+        <details className="opsFold"><summary>Integration boundaries</summary>
           <div className="grid gap-3 md:grid-cols-3">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-              SyncSOAP stays the HIPAA-sensitive source app. BringhurstDO may
+              Themela Health remains the HIPAA-sensitive source app. BringhurstDO may
               only receive aggregate metadata summaries.
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-              SyncSafety can later expose read-only operational summaries, but
+              SyncSafe can later expose read-only operational summaries, but
               no write actions are allowed from this console yet.
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
@@ -132,7 +131,7 @@ export default function OpsProjectsPage() {
               external mutation requires manual approval.
             </div>
           </div>
-        </OpsPanel>
+        </details>
       </div>
     </main>
   );

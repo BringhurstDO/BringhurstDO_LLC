@@ -274,7 +274,7 @@ export function resolveOpsWeekBounds(
   };
 }
 
-function postedCalendarDate(postedAt: string | null): string | null {
+export function postedCalendarDate(postedAt: string | null): string | null {
   if (!postedAt?.trim()) {
     return null;
   }

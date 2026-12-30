@@ -1,4 +1,5 @@
 "use client";
+import {CalendarViews,calendarCardId} from "./calendar-views";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -64,7 +65,10 @@ import type {
   SocialPublishResult,
 } from "@/lib/ops/types";
 
+import {productView,type Product} from "@/lib/ops/product-view";
 type PublishCalendarPanelProps = {
+  product?:Product;
+  initialIncludePosted?:boolean;
   initialPackageId?: string;
   initialRecords: OpsContentPackageRecord[];
   publicationTargets: PublicationTarget[];
@@ -151,6 +155,7 @@ function isContentPackageRecord(value: unknown): value is OpsContentPackageRecor
 }
 
 export function PublishCalendarPanel({
+  product="all", initialIncludePosted=false,
   initialPackageId = "",
   initialRecords,
   publicationTargets,
@@ -164,7 +169,7 @@ export function PublishCalendarPanel({
   const [platformFilter, setPlatformFilter] = useState<PublicationPlatform | "all">(
     "all",
   );
-  const [includePosted, setIncludePosted] = useState(false);
+  const [includePosted, setIncludePosted] = useState(initialIncludePosted);
   const [linkedinStatus, setLinkedinStatus] =
     useState<SocialConnectionsStatusResponse | null>(null);
   const [xStatus, setXStatus] = useState<SocialConnectionsStatusResponse | null>(
@@ -397,9 +402,10 @@ export function PublishCalendarPanel({
   );
 
   const calendarRows = useMemo(() => {
-    const rows = buildPublishCalendarRows(records);
+    const rows = buildPublishCalendarRows(productView(records,product));
     const filtered = filterPublishCalendarRows(rows, {
       includePosted,
+      includeOlderPosts: initialIncludePosted && Boolean(focusPackageId),
       platform: platformFilter,
     });
 
@@ -408,7 +414,7 @@ export function PublishCalendarPanel({
     }
 
     return filtered.filter((row) => row.contentPackageId === focusPackageId);
-  }, [focusPackageId, includePosted, platformFilter, records]);
+  }, [focusPackageId, includePosted, initialIncludePosted, platformFilter, records, product]);
 
   const todayRows = useMemo(
     () => calendarRows.filter((row) => row.timing === "today"),
@@ -1257,7 +1263,7 @@ export function PublishCalendarPanel({
 
     if (isPosted) {
       return (
-        <article className="rounded-lg border border-slate-200 bg-white p-4">
+        <article id={calendarCardId(row)} tabIndex={-1} className="agendaEntry rounded-lg border border-slate-200 bg-white p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -1319,7 +1325,7 @@ export function PublishCalendarPanel({
     }
 
     return (
-      <article className="rounded-lg border border-slate-200 bg-white p-4">
+      <article id={calendarCardId(row)} tabIndex={-1} className="agendaEntry rounded-lg border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -1629,8 +1635,9 @@ export function PublishCalendarPanel({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h2 className="font-sans text-base font-semibold text-slate-950">
-              Publish calendar
+              Filters and publishing settings
             </h2>
+            <details className="scheduleHelp"><summary>Scheduling guidance</summary>
             <p className="mt-1 text-sm leading-6 text-slate-600">
               Drafts with suggested dates from series splits and packages. Approve,
               optionally enable autopublish, or publish manually from here.
@@ -1657,6 +1664,7 @@ export function PublishCalendarPanel({
                 poll X read endpoints for scheduling.
               </p>
             ) : null}
+            </details>
             {autopublishStatus ? (
               <div className="mt-2 text-xs leading-5 text-slate-500">
                 <p>
@@ -1745,8 +1753,9 @@ export function PublishCalendarPanel({
           </div>
           {includePosted ? (
             <p className="mt-2 text-xs text-slate-500">
-              Posted view: last {POSTED_CALENDAR_LOOKBACK_DAYS} days. Older posts
-              stay on Metrics.
+              {initialIncludePosted && focusPackageId
+                ? "Showing the full posting history for this package."
+                : `Showing the last ${POSTED_CALENDAR_LOOKBACK_DAYS} days. Older posts remain in Analytics.`}
             </p>
           ) : null}
         </div>
@@ -1778,7 +1787,7 @@ export function PublishCalendarPanel({
       {focusPackageId ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
           <p>
-            Showing drafts from your saved series package{" "}
+            Showing drafts from saved package{" "}
             <span className="font-mono text-xs">{focusPackageId}</span>.
           </p>
           <button
@@ -1791,6 +1800,7 @@ export function PublishCalendarPanel({
         </div>
       ) : null}
 
+      <CalendarViews rows={calendarRows} records={records} today={localCalendarDate()}/>
       {todayRows.length > 0 ? (
         <section className="rounded-lg border border-amber-200 bg-amber-50 p-5 shadow-sm">
           <h2 className="flex items-center gap-2 font-sans text-base font-semibold text-amber-950">
@@ -1883,7 +1893,7 @@ export function PublishCalendarPanel({
 
       {calendarRows.length === 0 ? (
         <section className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-          No calendar drafts yet. Save a content package or series split first.
+          {records.length?"No drafts match these filters. Check the selected product, package, platform and Show posted setting.":"No calendar drafts yet. Save a content package or series split first."}
         </section>
       ) : null}
     </div>

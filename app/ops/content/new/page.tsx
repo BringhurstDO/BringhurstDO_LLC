@@ -26,7 +26,7 @@ export default function OpsNewContentPackagePage() {
       <OpsPageHeader
         eyebrow="Content creation"
         title="New Content"
-        description="Draft one post, enhance it with AI, choose destinations, and schedule it without leaving this page. Weekly summaries can still be split into a multi-post series."
+        description="Write a post or split a weekly summary. Choose the destinations before saving."
       />
 
       <div className={`${opsShellClass} grid min-w-0 gap-6 py-6`}>

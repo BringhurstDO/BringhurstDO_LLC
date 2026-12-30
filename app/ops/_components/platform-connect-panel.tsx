@@ -111,7 +111,7 @@ function AccountRow({
             title="OAuth connect not implemented yet"
           >
             <Plug className="h-3.5 w-3.5" aria-hidden />
-            Connect (Phase 9 scaffold)
+            Connection unavailable
           </button>
         )}
       </div>
@@ -187,7 +187,7 @@ export function PlatformConnectPanel({
 
         {!oauthImplemented ? (
           <div className="rounded-md border-2 border-red-300 bg-red-50 p-3 text-sm leading-6 text-red-900">
-            <p className="font-semibold">Phase 9 scaffold — connect not wired yet</p>
+            <p className="font-semibold">Connection setup is unavailable</p>
             <p className="mt-1">
               Env validation and status APIs are live. OAuth callback, token
               storage, and publish routes will ship after external API approval.

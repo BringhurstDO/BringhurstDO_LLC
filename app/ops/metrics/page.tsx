@@ -1,3 +1,7 @@
+import {BrowserCharts} from "../_components/content-library";
+import {selectedProduct} from "../product";
+import {productView} from "@/lib/ops/product-view";
+import {databasePersistenceConfigured} from "@/lib/ops/persistence-db";
 import {CampaignLearning} from "@/app/ops/_components/campaign-learning";
 import {campaignPosts} from "@/lib/ops/campaign-learning";
 import {
@@ -62,9 +66,11 @@ export default async function OpsMetricsPage() {
     weeklyReport,
     weeklyScorecard,
   } = opsDashboardData;
-  const { records, source } = await loadOpsContentRecords();
+  const { records:allRecords, source } = await loadOpsContentRecords();
+  const product=await selectedProduct();
+  const records=productView(allRecords,product);
   const storageIsDatabase = source === "database";
-  const socialPerformanceRows = buildSocialPerformanceRows(records);
+  const socialPerformanceRows = buildSocialPerformanceRows(allRecords);
   const weeklySocialScorecard = storageIsDatabase
     ? buildWeeklySocialScorecard(records)
     : null;
@@ -75,37 +81,19 @@ export default async function OpsMetricsPage() {
   return (
     <main>
       <OpsPageHeader
-        eyebrow="Metrics"
-        title="Weekly Scorecard & Social Performance"
-        description={
-          storageIsDatabase
-            ? "X, Meta, and LinkedIn post metrics sync into Postgres. Weekly social totals (posts + engagement) roll up live below; followers, clicks, leads, conversations, spend, and revenue stay mock until wired."
-            : "Enable OPS_STORAGE_MODE=database for live social metrics. Business scorecard metrics below remain mock sample data."
-        }
+        eyebrow="Analytics"
+        title="Performance"
+        description="Compare published posts across platforms. Select a metric to explore weekly totals."
       />
 
       <div className={`${opsShellClass} grid gap-6 py-6`}>
-        <CampaignLearning posts={campaignPosts(records)} now={Date.now()} connected={storageIsDatabase}/>
         {storageIsDatabase ? (
-          <SocialPerformancePanel initialRows={socialPerformanceRows} />
-        ) : (
-          <MockDataBanner
-            phase="Phase 10"
-            title="Social metrics need Postgres"
-            description="Set OPS_STORAGE_MODE=database and DATABASE_URL on Vercel to load Ops-published post metrics here."
-          />
-        )}
-
-        {weeklySocialScorecard ? (
-          <WeeklySocialScorecardSection scorecard={weeklySocialScorecard} />
-        ) : (
-          <MockDataBanner
-            phase="Phase 11"
-            title="Weekly social scorecard needs Postgres"
-            description="Live posts/impressions/reactions/comments/saves roll up once database persistence is enabled."
-          />
-        )}
-
+          <SocialPerformancePanel initialRows={socialPerformanceRows}
+            scopedDrafts={product==="all"?undefined:records.flatMap(r=>r.platformDrafts.map(d=>JSON.stringify([r.contentPackage.id,d.id])))}/>
+        ) : databasePersistenceConfigured()?<p role="alert">Social performance is unavailable. Try reloading.</p>:<BrowserCharts product={product}/>}
+        {weeklySocialScorecard&&<WeeklySocialScorecardSection scorecard={weeklySocialScorecard}/>}
+        {(product==="all"||product==="syncsoap")&&<CampaignLearning posts={campaignPosts(records)} now={Date.now()} connected={storageIsDatabase}/>}
+        <details className="opsFold"><summary>Business scorecard and manual entries · All products · Sample data</summary>
         <MockDataBanner
           phase="Phase 11"
           title="Business scorecard metrics still mock"
@@ -233,6 +221,7 @@ export default async function OpsMetricsPage() {
             </table>
           </div>
         </MockDataPanel>
+        </details>
       </div>
     </main>
   );

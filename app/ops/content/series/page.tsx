@@ -18,9 +18,9 @@ export default function OpsContentSeriesPage() {
   return (
     <main>
       <OpsPageHeader
-        eyebrow="Phase 8A — content series"
-        title="Weekly Summary To Series"
-        description="Paste one metadata-only weekly summary, split it into platform-specific posts with suggested publish dates, review every draft, and save as a standard content package. No autopost scheduling."
+        eyebrow="Content series"
+        title="Weekly series"
+        description="Turn a public weekly summary into platform drafts. Review the suggested dates and approve each post separately."
       />
 
       <div className={`${opsShellClass} grid gap-6 py-6`}>

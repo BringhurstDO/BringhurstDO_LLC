@@ -238,6 +238,13 @@ export function MetaConnectPanel({
   );
 
   return (
+    <details className="connectionCard" data-network="meta" open={Boolean(connectResult || connectError || actionError)}>
+      <summary>
+        <b aria-hidden>∞</b>
+        <strong>Facebook & Instagram</strong>
+        <span data-attention={Boolean(actionError || connectError || (!loading && !configured))}>{loading ? "Checking…" : actionError || connectError ? "Needs attention" : !status ? "Status unavailable" : !configured ? "Setup required" :
+          `${accounts.filter(a=>a.connected).length} of ${accounts.length} connected`}</span>
+      </summary>
     <OpsPanel
       actions={
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#1877F2]">
@@ -245,7 +252,7 @@ export function MetaConnectPanel({
           Pages {facebookConnectedCount}/{facebookAccounts.length || 0} connected
         </span>
       }
-      eyebrow="Phase 9 — Meta"
+      eyebrow="Meta accounts"
       title="Facebook & Instagram"
     >
       <div className="flex flex-col gap-4">
@@ -404,5 +411,6 @@ export function MetaConnectPanel({
         </p>
       </div>
     </OpsPanel>
+    </details>
   );
 }

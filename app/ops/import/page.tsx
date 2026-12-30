@@ -20,12 +20,7 @@ export default function OpsImportPage() {
           <BoundaryPill>No credentials, cookies, tokens, or raw logs</BoundaryPill>
         </div>
 
-        <OpsPanel title="Paste JSON For Preview" eyebrow="Local/manual only">
-          <div className="mb-5 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-            Supports content drafts, UTM links, weekly reports, project health
-            snapshots, and manual metric entries. Previewed imports never save
-            data or replace the mock dashboard.
-          </div>
+        <OpsPanel title="Validate a local export" eyebrow="Local/manual only">
           <ImportJsonPanel />
         </OpsPanel>
       </div>

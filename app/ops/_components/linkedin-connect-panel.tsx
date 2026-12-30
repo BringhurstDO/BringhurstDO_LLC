@@ -193,8 +193,15 @@ export function LinkedInConnectPanel({
   const connectedCount = accounts.filter((account) => account.connected).length;
 
   return (
+    <details className="connectionCard" data-network="linkedin" open={Boolean(connectResult || connectError || actionError)}>
+      <summary>
+        <b aria-hidden>in</b>
+        <strong>LinkedIn</strong>
+        <span data-attention={Boolean(actionError || connectError || (!loading && !configured))}>{loading ? "Checking…" : actionError || connectError ? "Needs attention" : !status ? "Status unavailable" : !configured ? "Setup required" :
+          `${accounts.filter(a=>a.connected).length} of ${accounts.length} connected`}</span>
+      </summary>
     <OpsPanel
-      title="LinkedIn Publishing (Phase 7A/7B)"
+      title="LinkedIn publishing"
       eyebrow="Approved integration"
       actions={
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#0a66c2]">
@@ -301,5 +308,6 @@ export function LinkedInConnectPanel({
         </p>
       </div>
     </OpsPanel>
+    </details>
   );
 }

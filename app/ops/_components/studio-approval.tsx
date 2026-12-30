@@ -134,7 +134,7 @@ export function WeekApproval({packages,refresh,editorial=false,memory,simulation
 
   return <div className={styles.reserve}>
     {!simulation&&<details className={styles.rationale}>
-      <summary>Phase 10 · Local delivery checks only</summary>
+      <summary>Local delivery checks only</summary>
       <p>Approve a draft locally, then choose a simulated destination on its card. Compare the exact caption, attached media, accessibility text and proposed time before confirming. Checks expire when you leave this view.</p>
       <p>Live delivery is blocked. The legacy project still lists SyncSOAP accounts and a legacy website. Account ownership, permissions, public links and hosted assets are unverified.</p>
     </details>}

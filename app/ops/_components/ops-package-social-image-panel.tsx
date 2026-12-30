@@ -215,9 +215,7 @@ export function OpsPackageSocialImagePanel({
           X, Facebook, and Instagram drafts when keywords or update type match
           the catalog. JPEG/PNG/WebP, GIF, and MP4 are supported. Instagram
           rejects GIFs — use MP4 or a still there. When no media is selected,
-          publish defaults use the source product and post copy — not the posting
-          account brand (e.g. Kyle&apos;s LinkedIn posting SyncSOAP still gets
-          SyncSOAP art).
+          publishing defaults use the source product and post copy. A founder post about Themela Health uses Themela Health artwork.
         </p>
         {showSuggestion ? (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950">

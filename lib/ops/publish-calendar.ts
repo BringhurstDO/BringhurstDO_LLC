@@ -314,12 +314,14 @@ export function filterPublishCalendarRows(
     includePosted = false,
     platform = "all",
     postedLookbackDays = POSTED_CALENDAR_LOOKBACK_DAYS,
+    includeOlderPosts = false,
     timing = "all",
     today = localCalendarDate(),
   }: {
     includePosted?: boolean;
     platform?: PublicationPlatform | "all";
     postedLookbackDays?: number;
+    includeOlderPosts?: boolean;
     timing?: PublishCalendarTiming | "all";
     today?: string;
   } = {},
@@ -333,6 +335,7 @@ export function filterPublishCalendarRows(
 
     if (
       includePosted &&
+      !includeOlderPosts &&
       row.timing === "posted" &&
       row.calendarDate &&
       row.calendarDate < postedCutoff

@@ -1,34 +1,8 @@
-import { MarketingBadge } from "./marketing-badge";
-import Link from "next/link";
-import {
-  BarChart3,
-  FileText,
-  FolderKanban,
-  Home,
-  Inbox,
-  FileInput,
-  LockKeyhole,
-  LogOut,
-  Megaphone,
-  NotebookTabs,
-  ShieldCheck,
-  TrendingUp,
-} from "lucide-react";
-
+import {BarChart3, ShieldCheck} from "lucide-react";
+import {OpsNavigation} from "./ops-navigation";
 import type { OpsTone } from "@/lib/ops/types";
 
 import { OpsDataLegend } from "@/app/ops/_components/ops-data-status";
-
-const navItems = [
-  { href: "/ops", label: "Overview", icon: Home },
-  { href: "/ops/content", label: "Content", icon: Megaphone },
-  { href: "/ops/studio", label: "Marketing", icon: Inbox },
-  { href: "/ops/metrics", label: "Metrics", icon: TrendingUp },
-  { href: "/ops/accounts", label: "Accounts", icon: NotebookTabs },
-  { href: "/ops/reports", label: "Reports", icon: FileText },
-  { href: "/ops/projects", label: "Projects", icon: FolderKanban },
-  { href: "/ops/import", label: "Import", icon: FileInput },
-] as const;
 
 export const toneClasses: Record<OpsTone, string> = {
   good: "border-emerald-200 bg-emerald-50 text-emerald-800",
@@ -48,48 +22,16 @@ export const toneDotClasses: Record<OpsTone, string> = {
 export const opsShellClass = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8";
 
 export function OpsTopNav() {
-  return (
-    <header className="border-b border-slate-200 bg-white">
-      <div
-        className={`${opsShellClass} flex flex-col gap-4 py-4 lg:flex-row lg:items-center lg:justify-between`}
-      >
-        <div>
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-600">
-            <LockKeyhole className="h-4 w-4" aria-hidden />
-            Private operator console
-          </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Manual approval before posting, spend, or mutation.
-          </p>
-          <div className="mt-2">
-            <OpsDataLegend />
-          </div>
-        </div>
-        <nav className="flex flex-wrap gap-2" aria-label="Ops navigation">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-white hover:text-slate-950"
-            >
-              <item.icon className="h-4 w-4" aria-hidden />
-              {item.label}
-              {item.href === "/ops/studio" && process.env.VERCEL_ENV === "production" && <MarketingBadge />}
-            </Link>
-          ))}
-          {/* Full-page navigation (not next/link) so the browser handles the
-              Basic Auth re-challenge that backs logout. */}
-          <a
-            href="/ops/logout"
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 text-sm font-medium text-red-700 transition-colors hover:bg-white hover:text-red-900"
-          >
-            <LogOut className="h-4 w-4" aria-hidden />
-            Log out
-          </a>
-        </nav>
-      </div>
-    </header>
-  );
+  const hosted = process.env.VERCEL_ENV === "production";
+  return <OpsNavigation hosted={hosted} studio={hosted || process.env.NODE_ENV === "development"} />;
+}
+
+export function OpsLegend(){
+  return <details className="opsLegend">
+    <summary>Data sources & approval rules</summary>
+    Manual approval before posting, spend, or mutation.
+    <OpsDataLegend />
+  </details>
 }
 
 export function StatusPill({

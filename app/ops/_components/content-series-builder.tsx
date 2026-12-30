@@ -1,5 +1,8 @@
 "use client";
 
+import {ComposerSteps} from "./composer-steps";
+import {products as productNames} from "@/lib/ops/product-view";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
@@ -649,7 +652,7 @@ export function ContentSeriesBuilder({
       createdAt,
       id: sourceUpdateId,
       notes: [
-        "Created from weekly summary series split (Phase 8A).",
+        "Created from a weekly summary series.",
         runId ? `AI run: ${runId}` : "AI run id unavailable.",
       ],
       projectId: primaryProjectId,
@@ -879,7 +882,8 @@ export function ContentSeriesBuilder({
 
   return (
     <div className="grid min-w-0 gap-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <ComposerSteps series/>
+      <section id="compose" className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="font-sans text-base font-semibold text-slate-950">
           Weekly Summary
         </h2>
@@ -891,7 +895,7 @@ export function ContentSeriesBuilder({
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <label className="grid gap-2 text-sm font-semibold text-slate-700">
-            Source project
+            Source product
             <select
               value={primaryProjectId}
               onChange={(event) =>
@@ -901,7 +905,7 @@ export function ContentSeriesBuilder({
             >
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>
-                  {project.name}
+                  {productNames[project.id]}
                 </option>
               ))}
             </select>
@@ -933,7 +937,7 @@ export function ContentSeriesBuilder({
             <input
               value={seriesTitle}
               onChange={(event) => setSeriesTitle(event.target.value)}
-              placeholder="Week of June 9 — SyncSOAP build notes"
+              placeholder="Week of June 9 — Themela Health updates"
               className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
             />
           </label>
@@ -975,6 +979,7 @@ export function ContentSeriesBuilder({
             </div>
           </div>
 
+          <details className="opsFold lg:col-span-2"><summary>Hashtags and verified mentions</summary>
           <div className="grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 lg:col-span-2">
             <div>
               <h3 className="text-sm font-semibold text-slate-950">
@@ -990,7 +995,7 @@ export function ContentSeriesBuilder({
               <input
                 value={requiredHashtagText}
                 onChange={(event) => setRequiredHashtagText(event.target.value)}
-                placeholder="#AMIA2026 #SyncSOAP #HealthcareAI"
+                placeholder="#ThemelaHealth #HealthcareAI"
                 className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
               />
             </label>
@@ -1128,10 +1133,11 @@ export function ContentSeriesBuilder({
               </button>
             </div>
           </div>
+          </details>
         </div>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <details id="customize" className="opsFold"><summary>Customize media · {seriesSocialImage?"Image selected":"Optional"}</summary>
         <OpsPackageSocialImagePanel
           assetLocation={seriesSocialImage}
           onChange={setSeriesSocialImage}
@@ -1150,7 +1156,7 @@ export function ContentSeriesBuilder({
           onOverlayPresetChange={setOverlayPreset}
           onOverlayTextScaleChange={setOverlayTextScale}
         />
-      </section>
+      </details>
 
       <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="font-sans text-base font-semibold text-slate-950">
@@ -1291,6 +1297,9 @@ export function ContentSeriesBuilder({
             })}
           </div>
         </div>
+      </section>
+      <section id="review" className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold">Review and generate drafts</h2>
 
         <p>Sending approved posts to the calendar authorizes automatic publication at the displayed times. Unapproved posts remain drafts.</p>
 

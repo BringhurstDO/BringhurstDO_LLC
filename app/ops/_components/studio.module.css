@@ -174,3 +174,28 @@
 
 .variantGrid article select{display:block;margin:6px 0 12px}
 .variantGrid article label{display:block}
+.studio .grid aside button img{width:44px;flex:none;aspect-ratio:1;object-fit:cover;border-radius:6px}
+.studio .grid aside button{font-size:13px;text-align:left;margin-top:6px}
+.reviewActions{position:sticky;bottom:0;background:white;padding-block:12px;border-top:1px solid #d9e4e7;margin-top:16px}
+.studio .reviewActions>button:first-of-type{background:#066f66;color:white;font-weight:600}
+.studio .grid>*{min-width:0}
+@media(min-width:1024px) and (max-width:1220px){
+.grid{grid-template-columns:1fr 1fr}
+.grid aside{grid-column:1/-1}
+.studio .grid aside button{display:inline-flex;width:auto}
+}
+
+:global(.opsRail[data-dark=true]) + :global(.opsCanvas) .studio{background:#142a3b;color:#ecf5f8;border-radius:18px;margin-block:12px}
+:global(.opsRail[data-dark=true]) + :global(.opsCanvas) .studio :is(.grid,.reviewActions){background:#193245;border-color:#446071;color:#edf7f7}
+:global(.opsRail[data-dark=true]) + :global(.opsCanvas) .grid :is(button:not([aria-pressed=true]),textarea,input,select){background:#102636;border-color:#466178;color:#edf7f7}
+:global(.opsRail[data-dark=true]) + :global(.opsCanvas) .grid :is(figcaption,section p,small){color:#c6e6e3}
+
+.studio .tabs{padding:12px;border-radius:14px;background:var(--paper,#fff);border:1px solid var(--line,#dbe5eb);gap:10px}
+.studio .tabs summary{cursor:pointer;padding:8px;font-weight:600}
+.studio .tabs details[open]{width:100%;border-top:1px solid var(--line,#dbe5eb)}
+.studio .tabs details[open] button{margin:4px}
+.studio .tabs input{max-width:100%}
+:global(.opsRail[data-dark=true]) + :global(.opsCanvas) .studio :is(.tools,.card,.reserve,.writing,.proposal,.memory,.delivery,.variantGrid article){background:#1a364b;color:#e8f4f7;border-color:#3e596a}
+:global(.opsRail[data-dark=true]) + :global(.opsCanvas) .studio :is(button:not([aria-pressed=true]),textarea,select,section input){background:#102636;border-color:#466178;color:#edf7f7}
+:global(.opsRail[data-dark=true]) + :global(.opsCanvas) .studio :is(figcaption,section p,small,.source){color:#b9dedb}
+@media(max-width:1023px){.tools{top:68px}}

@@ -1,6 +1,9 @@
+import "./ops.css";
+import {ProductPicker} from "./_components/product-picker";
+import {selectedProduct} from "./product";
 import type { Metadata } from "next";
 
-import { OpsTopNav } from "@/app/ops/_components/ops-ui";
+import { OpsTopNav, OpsLegend } from "@/app/ops/_components/ops-ui";
 
 export const metadata: Metadata = {
   title: "Operator Console",
@@ -10,7 +13,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function OpsLayout({
+export default async function OpsLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -18,9 +21,9 @@ export default function OpsLayout({
   // TODO: Basic Auth is temporary. Before adding mutation features, use
   // Vercel Deployment Protection/SSO or a real auth provider with audit trails.
   return (
-    <div className="min-h-dvh overflow-x-clip bg-[#f5f7fa] text-slate-950">
+    <div className="opsFrame">
       <OpsTopNav />
-      {children}
+      <div className="opsCanvas"><ProductPicker product={await selectedProduct()}/>{children}<OpsLegend /></div>
     </div>
   );
 }

@@ -13,7 +13,10 @@ import {
   type SocialPerformanceRow,
 } from "@/lib/ops/social-performance";
 
+import {PerformanceCharts} from "./performance-charts";
+
 type SocialPerformancePanelProps = {
+  scopedDrafts?:string[];
   initialRows: SocialPerformanceRow[];
   onRowsChange?: (rows: SocialPerformanceRow[]) => void;
   showRefresh?: boolean;
@@ -71,11 +74,14 @@ async function reloadPerformanceRows(
 
 export function SocialPerformancePanel({
   initialRows,
+  scopedDrafts,
   onRowsChange,
   showRefresh = true,
   title = "Social post performance",
 }: SocialPerformancePanelProps) {
-  const [rows, setRows] = useState(initialRows);
+  const [allRows, setRows] = useState(initialRows);
+  const allowed=scopedDrafts?new Set(scopedDrafts):null;
+  const rows=allowed?allRows.filter(r=>allowed.has(JSON.stringify([r.contentPackageId,r.draftId]))):allRows;
   const [message, setMessage] = useState("");
   const [issues, setIssues] = useState<string[]>([]);
   const [refreshingX, setRefreshingX] = useState(false);
@@ -348,6 +354,8 @@ export function SocialPerformancePanel({
   const busy = refreshingX || refreshingMeta || importingLinkedIn;
 
   return (
+    <>
+    <PerformanceCharts rows={rows} source="Shared database"/>
     <OpsPanel
       actions={
         <div className="flex flex-wrap items-center gap-2">
@@ -404,7 +412,7 @@ export function SocialPerformancePanel({
           ) : null}
         </div>
       }
-      eyebrow="Phase 10 — metrics readback"
+      eyebrow="Post metrics"
       title={title}
     >
       <p className="text-sm leading-6 text-slate-600">
@@ -422,7 +430,7 @@ export function SocialPerformancePanel({
       {periodSummary ? (
         <div className="mt-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-3 text-sm text-sky-950">
           <p className="font-semibold">
-            LinkedIn period summary
+            LinkedIn period summary · Entire import
             {periodSummary.periodLabel
               ? ` · ${periodSummary.periodLabel}`
               : ""}
@@ -550,6 +558,7 @@ export function SocialPerformancePanel({
         </section>
       </div>
     </OpsPanel>
+    </>
   );
 }
 

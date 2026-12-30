@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { StudioPackage } from "@/lib/ops/studio-package";
 
-export function Media({pkg,id}:{pkg:StudioPackage;id:string}){
+export function Media({pkg,id,thumbnail=false}:{pkg:StudioPackage;id:string;thumbnail?:boolean}){
   const [src,setSrc]=useState("");
   const asset=pkg.assets.find(a=>a.id===id)!;
   useEffect(()=>{
@@ -11,6 +11,9 @@ export function Media({pkg,id}:{pkg:StudioPackage;id:string}){
     setSrc(url);
     return ()=>URL.revokeObjectURL(url);
   },[pkg,id]);
+  // Decorative thumbnail next to the asset name. Only the full preview has a caption.
+  // eslint-disable-next-line @next/next/no-img-element
+  if(thumbnail) return src ? <img src={src} alt="" width={44} height={44}/> : null;
   return <figure>
     {src && (asset.mime==="image/png"
       // eslint-disable-next-line @next/next/no-img-element

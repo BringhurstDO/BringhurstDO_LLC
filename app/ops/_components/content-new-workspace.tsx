@@ -34,16 +34,8 @@ export function ContentNewWorkspace(props: ContentNewWorkspaceProps) {
 
   return (
     <div className="grid min-w-0 max-w-full gap-6 overflow-x-clip">
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="font-sans text-base font-semibold text-slate-950">
-          What are you creating?
-        </h2>
-        <p className="mt-1 text-sm leading-6 text-slate-600">
-          Draft, enhance, schedule, and save one post here. Use the weekly
-          summary option only when one update should become several posts.
-        </p>
-
-        <div className="mt-4 flex flex-wrap gap-2">
+      <section className="modeSwitch">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setMode("single")}

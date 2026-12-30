@@ -67,7 +67,7 @@ export default async function OpsReportsPage() {
       <OpsPageHeader
         eyebrow="Operator reports"
         title="Reports"
-        description="Export marketing context for AI review from saved packages. Social weekly totals are live when Postgres is on; business scorecard chips and project health stay mock (red)."
+        description="Export marketing context across all products. Sample reports are grouped separately."
       />
 
       <div className={`${opsShellClass} grid gap-6 py-6`}>
@@ -117,25 +117,26 @@ export default async function OpsReportsPage() {
           )}
         </OpsPanel>
 
+        {weeklySocialScorecard ? (
+          <WeeklySocialScorecardSection scorecard={weeklySocialScorecard} />
+        ) : null}
+
+        <details className="opsFold"><summary>Sample weekly report, exports and project snapshots</summary>
         <MockDataPanel
           phase="Phase 11"
           title="Weekly Report Export"
           eyebrow={`Sample ${weeklyReport.weekStart} to ${weeklyReport.weekEnd}`}
           actions={<ExportButtons files={weeklyReportExportFiles} />}
-          description="Legacy mock weekly report layout. Replace with live data in Phase 11."
+          description="This example uses sample values."
         >
           <p className="text-sm leading-6 text-slate-700">
             Export buttons produce sample JSON/Markdown only.
           </p>
         </MockDataPanel>
 
-        {weeklySocialScorecard ? (
-          <WeeklySocialScorecardSection scorecard={weeklySocialScorecard} />
-        ) : null}
-
         <MockDataPanel
           phase="Phase 11"
-          title="Business scorecard (still mock)"
+          title="Business scorecard example"
           eyebrow="Not fed by social APIs"
         >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -255,6 +256,7 @@ export default async function OpsReportsPage() {
           </div>
         </OpsPanel>
         </MockDataShell>
+        </details>
       </div>
     </main>
   );

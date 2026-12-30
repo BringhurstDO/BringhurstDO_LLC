@@ -172,11 +172,16 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
     {pkg&&draft&&row&&<div className={styles.grid}>
       <aside><progress aria-label="Review progress" max={rows.length||1} value={rows.filter(r=>r.choice!=="Draft").length}/><strong>{rows.filter(r=>r.choice!=="Draft").length} of {rows.length} reviewed</strong>
         {!multi&&pkg.assets.map(a=><button key={a.id} disabled={dirty||busy} aria-pressed={asset===a.id}
-          onClick={()=>select(pkg.drafts.findIndex(d=>d.id===a.id+"--brand-linkedin"))}>{a.mime==="image/png"&&<Media pkg={pkg} id={a.id}/>}{a.id}</button>)}
+          onClick={()=>select(pkg.drafts.findIndex(d=>d.id===a.id+"--brand-linkedin"))}>{a.mime==="image/png"&&<Media thumbnail pkg={pkg} id={a.id}/>}{a.id}</button>)}
       </aside>
       <div><Media key={pkg.digest+draft.media[slide]} pkg={pkg} id={draft.media[slide]}/>
         {multi&&draft.media.map((id,i)=><button key={id} aria-pressed={slide===i} onClick={()=>setSlide(i)}>Slide {i+1}</button>)}</div>
-      <section><small>{historical?"Superseded · Read only":held?"Held · Verify release and claims":"Unscheduled"} · {row.choice}</small>
+      <section onKeyDown={event=>{
+        if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){
+          event.preventDefault();
+          if(dirty&&!event.repeat&&row.choice!=="Revise")void save();
+        }
+      }}><small>{historical?"Superseded · Read only":held?"Held · Verify release and claims":"Unscheduled"} · {row.choice}</small>
         {!multi&&<nav>{destinations.map(k=><button key={k} disabled={dirty||busy} aria-pressed={row.draft===asset+"--"+k}
           onClick={()=>select(pkg.drafts.findIndex(d=>d.id===asset+"--"+k))}>{intents[k]}</button>)}</nav>}
         <label>Caption<textarea disabled={busy||historical} rows={9} maxLength={5000} value={row.body} onChange={e=>edit({body:e.target.value,choice:"Draft"})}/></label>
@@ -201,7 +206,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
         </button>}
         <label>Private revision note (Ops only)<input disabled={busy||historical} maxLength={1500} value={row.note} onChange={e=>edit({note:e.target.value,choice:"Revise"})}/></label>
         <div className={styles.reviewActions}><nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&(!row.body.trim()||row.choice==="Keep"&&!dirty)} aria-pressed={row.choice===choice} onClick={()=>choice==="Keep"?void save({...row,choice,creativeFeedback:""}):edit({choice})}>{choice==="Revise"?"Request changes":choice}</button>)}</nav>
-        <button disabled={busy||!dirty||historical} onClick={()=>save()}>{row.choice==="Revise"?"Save and share request with Studio":"Save review"}</button>
+        <button title={row.choice==="Revise"?undefined:"Ctrl or Command + Enter"} aria-keyshortcuts={row.choice==="Revise"?undefined:"Control+Enter Meta+Enter"} disabled={busy||!dirty||historical} onClick={()=>save()}>{row.choice==="Revise"?"Save and share request with Studio":"Save review"}</button>
         {dirty&&<button disabled={busy} onClick={()=>{setDirty(false);location.reload()}}>Discard and reload</button>}</div>
         {row.choice==="Keep"&&!dirty&&!historical&&<StudioHandoff key={pkg.digest+row.draft+row.version} single={row}
           proposal={current&&[...weekly,...following].includes(current)?current.digest:undefined}
