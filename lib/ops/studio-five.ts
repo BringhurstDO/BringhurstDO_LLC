@@ -8,6 +8,8 @@ export type Intent=keyof typeof intents;
 export const destinations=Object.keys(intents) as Intent[];
 export const carousel="themela-encounter-soap";
 export const announcement="themela-five-launch-20261228";
+// Explicit editorial proposal, independent of publishing dates and arrival order.
+export const proposedWeekIds: readonly string[] = [announcement];
 export const isFive=(pkg:StudioPackage)=>pkg.brand==="themela-health"&&pkg.packageId.startsWith("themela-five-");
 
 export function validateFive(pkg:StudioPackage){

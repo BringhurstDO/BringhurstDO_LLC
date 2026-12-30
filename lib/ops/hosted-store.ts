@@ -2,7 +2,7 @@ import {neon} from "@neondatabase/serverless";
 import {createHash} from "node:crypto";
 import {z} from "zod";
 import {parseStudioArchive} from "./studio-package";
-import {isFive,carousel} from "./studio-five";
+import {isFive,carousel,proposedWeekIds} from "./studio-five";
 
 export const chunkSize=2097152;
 export const checksum=(data:Uint8Array)=>createHash("sha256").update(data).digest("hex");
@@ -90,7 +90,7 @@ export async function pendingCreatives() {
   const [row] = await db().query(`
     with current_packages as (
       select distinct on (package) digest, manifest
-      from themela_drafts.packages order by package, revision desc
+      from themela_drafts.packages where package = any($1::text[]) order by package, revision desc
     )
     select count(distinct (p.digest, d->'media'))::int as pending
     from current_packages p
@@ -100,6 +100,6 @@ export async function pendingCreatives() {
       where r.digest = p.digest and r.draft = d->>'id'
       order by r.version desc limit 1
     ), 'Draft') = 'Draft'
-  `);
+  `, [proposedWeekIds]);
   return Number(row.pending);
 }

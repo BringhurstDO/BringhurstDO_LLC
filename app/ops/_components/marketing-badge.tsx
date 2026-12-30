@@ -38,7 +38,7 @@ export function MarketingBadge() {
   const label = count === undefined ? "Checking reviews" : count === null
     ? "Review count unavailable"
     : count + (count === 1 ? " creative needs review" : " creatives need review") +
-      " across all collections, including reserves";
+      " for the upcoming week";
   return (
     <span title={label} aria-live="polite"
       className="rounded-full bg-teal-800 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">

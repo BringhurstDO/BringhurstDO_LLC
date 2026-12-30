@@ -1,7 +1,7 @@
 "use client";
 
 import {useState} from "react";
-import {announcement,carousel,destinations,intents} from "@/lib/ops/studio-five";
+import {announcement,carousel,destinations,intents,proposedWeekIds} from "@/lib/ops/studio-five";
 import {readStudio,type StudioPackage} from "@/lib/ops/studio-package";
 import {claimIssue} from "@/lib/ops/studio-planning";
 import {Media} from "./studio-media";
@@ -79,11 +79,25 @@ export function HostedStudio({packages}:{packages:PackageRow[]}){
     finally{setBusy(false)}
   }
   const label=(p:PackageRow)=>p.id===announcement?"Announcement week":p.id===carousel?"Carousel alternative":"Undated · "+p.id.replace("themela-five-","");
+  const weekly = active.filter(p => proposedWeekIds.includes(p.id));
+  const reserve = active.filter(p => !proposedWeekIds.includes(p.id));
+  const collectionButton = (p: PackageRow) => (
+    <button key={p.digest} disabled={dirty || busy} aria-pressed={pkg?.digest === p.digest}
+      onClick={() => open(p)}>{label(p)} · r{p.revision}</button>
+  );
   return <main className={styles.studio}>
     <header><div><small>THEMELA HEALTH · PRIVATE REVIEW</small><h1>Marketing inbox</h1>
       <p>{active.length} collections · Drafts only · Publishing locked</p></div></header>
     <p>Keep records an editorial preference only. Check release status, clinical meaning and rights before use.</p>
-    <nav>{active.map(p=><button key={p.digest} disabled={dirty||busy} aria-pressed={pkg?.digest===p.digest} onClick={()=>open(p)}>{label(p)} · r{p.revision}</button>)}</nav>
+    <nav aria-label="Upcoming week">
+      <strong>Upcoming week</strong>
+      {weekly.length ? weekly.map(collectionButton) : "No collection proposed yet."}
+    </nav>
+    <details>
+      <summary className="cursor-pointer font-semibold">Reserve · {reserve.length} collections</summary>
+      <p>These alternatives and undated drafts are excluded from the weekly badge.</p>
+      <nav aria-label="Reserve">{reserve.map(collectionButton)}</nav>
+    </details>
     {packages.length>active.length&&<details><summary>Earlier revisions · read only</summary>
       {packages.filter(p=>!active.includes(p)).map(p=><button key={p.digest} disabled={dirty||busy} onClick={()=>open(p)}>{label(p)} · r{p.revision}</button>)}
     </details>}
@@ -95,21 +109,21 @@ export function HostedStudio({packages}:{packages:PackageRow[]}){
     </details>
     <p role="status">{message}</p>
     {pkg&&draft&&row&&<div className={styles.grid}>
-      <aside><strong>{rows.filter(r=>r.choice!=="Draft").length} of {rows.length} reviewed</strong>
+      <aside><progress aria-label="Review progress" max={rows.length||1} value={rows.filter(r=>r.choice!=="Draft").length}/><strong>{rows.filter(r=>r.choice!=="Draft").length} of {rows.length} reviewed</strong>
         {!multi&&pkg.assets.map(a=><button key={a.id} disabled={dirty||busy} aria-pressed={asset===a.id}
-          onClick={()=>select(pkg.drafts.findIndex(d=>d.id===a.id+"--brand-linkedin"))}>{a.id}</button>)}
+          onClick={()=>select(pkg.drafts.findIndex(d=>d.id===a.id+"--brand-linkedin"))}>{a.mime==="image/png"&&<Media pkg={pkg} id={a.id}/>}{a.id}</button>)}
       </aside>
       <div><Media key={pkg.digest+draft.media[slide]} pkg={pkg} id={draft.media[slide]}/>
-        {multi&&draft.media.map((id,i)=><button key={id} onClick={()=>setSlide(i)}>Slide {i+1}</button>)}</div>
+        {multi&&draft.media.map((id,i)=><button key={id} aria-pressed={slide===i} onClick={()=>setSlide(i)}>Slide {i+1}</button>)}</div>
       <section><small>{historical?"Superseded · Read only":held?"Held · Verify release and claims":"Unscheduled"} · {row.choice}</small>
         {!multi&&<nav>{destinations.map(k=><button key={k} disabled={dirty||busy} aria-pressed={row.draft===asset+"--"+k}
           onClick={()=>select(pkg.drafts.findIndex(d=>d.id===asset+"--"+k))}>{intents[k]}</button>)}</nav>}
         <label>Caption<textarea disabled={busy||historical} rows={9} maxLength={5000} value={row.body} onChange={e=>edit({body:e.target.value,choice:"Draft"})}/></label>
         {issue&&<p>{issue}</p>}
         <label>Private revision note<input disabled={busy||historical} maxLength={1500} value={row.note} onChange={e=>edit({note:e.target.value,choice:"Revise"})}/></label>
-        <nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&!row.body.trim()} aria-pressed={row.choice===choice} onClick={()=>edit({choice})}>{choice}</button>)}</nav>
+        <div className={styles.reviewActions}><nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&!row.body.trim()} aria-pressed={row.choice===choice} onClick={()=>edit({choice})}>{choice}</button>)}</nav>
         <button disabled={busy||!dirty||historical} onClick={save}>Save review</button>
-        {dirty&&<button disabled={busy} onClick={()=>{setDirty(false);location.reload()}}>Discard and reload</button>}
+        {dirty&&<button disabled={busy} onClick={()=>{setDirty(false);location.reload()}}>Discard and reload</button>}</div>
       </section>
     </div>}
   </main>;
