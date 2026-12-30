@@ -2,7 +2,8 @@ import {neon} from "@neondatabase/serverless";
 import {createHash} from "node:crypto";
 import {z} from "zod";
 import {parseStudioArchive} from "./studio-package";
-import {isFive,carousel,proposedWeekIds} from "./studio-five";
+import {proposalPlan} from "./studio-proposals";
+import {isFive,carousel} from "./studio-five";
 
 export const chunkSize=2097152;
 export const checksum=(data:Uint8Array)=>createHash("sha256").update(data).digest("hex");
@@ -87,6 +88,8 @@ export async function reviews(digest:string){
 
 // A single creative stays open until all its destination captions have decisions.
 export async function pendingCreatives() {
+  const {weekly} = proposalPlan(await listPackages(),Date.now());
+  if (!weekly.length) return 0;
   const [row] = await db().query(`
     with current_packages as (
       select distinct on (package) digest, manifest
@@ -100,6 +103,21 @@ export async function pendingCreatives() {
       where r.digest = p.digest and r.draft = d->>'id'
       order by r.version desc limit 1
     ), 'Draft') = 'Draft'
-  `, [proposedWeekIds]);
+  `, [weekly]);
   return Number(row.pending);
+}
+
+export async function openRequests():Promise<{digest:string;draft:string}[]> {
+  const rows = await db().query(`
+    with latest as (
+      select distinct on (package) digest from themela_drafts.packages
+      order by package, revision desc
+    ), decisions as (
+      select distinct on (digest,draft) digest,draft,choice
+      from themela_drafts.review join latest using (digest)
+      order by digest,draft,version desc
+    )
+    select digest,draft from decisions where choice='Revise' order by digest,draft
+  `);
+  return rows.map(r=>({digest:String(r.digest),draft:String(r.draft)}));
 }

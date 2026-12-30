@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {announcement,carousel} from "../lib/ops/studio-five";
+import {proposalPlan} from "../lib/ops/studio-proposals";
+const entry=(id:string,date="2026-12-29",revision=1)=>({id,received:Date.parse(date+"T18:00Z"),revision});
+const a="themela-five-reserve-01", b="themela-five-reserve-02";
+const pkgs=[entry(b),entry(announcement),entry(carousel),entry(a),entry(a,"2027-01-08",2)];
+const plan=(date:string)=>proposalPlan(pkgs,Date.parse(date));
+assert.deepEqual(plan("2027-01-04T04:59Z").weekly,[announcement]);
+assert.deepEqual(plan("2027-01-04T05:00Z").weekly,[a]);
+assert.deepEqual(plan("2027-01-04T05:00Z").next,[b]);
+assert.deepEqual(plan("2027-01-11T05:00Z").weekly,[b]);
+assert.deepEqual(plan("2027-01-18T05:00Z").weekly,[]);
+assert.equal(plan("2027-01-18T05:00Z").past.length,3);
+assert.deepEqual(proposalPlan([entry(a)],Date.now()).weekly,[]);
+pkgs.push(entry("themela-five-reserve-03","2027-03-16"));
+assert.equal(plan("2027-03-15T04:00Z").start,"2027-03-15");
+assert.equal(plan("2027-03-16T20:00Z").weekly.length,1);
+console.log("Weekly rollover, latest revisions, reserve exhaustion and late arrivals passed");

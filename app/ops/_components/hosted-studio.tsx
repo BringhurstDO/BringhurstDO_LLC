@@ -1,7 +1,8 @@
 "use client";
 
-import {useState} from "react";
-import {announcement,carousel,destinations,intents,proposedWeekIds} from "@/lib/ops/studio-five";
+import {proposalPlan} from "@/lib/ops/studio-proposals";
+import {useEffect,useState} from "react";
+import {announcement,carousel,destinations,intents} from "@/lib/ops/studio-five";
 import {readStudio,type StudioPackage} from "@/lib/ops/studio-package";
 import {claimIssue} from "@/lib/ops/studio-planning";
 import {Media} from "./studio-media";
@@ -10,7 +11,15 @@ import styles from "./studio.module.css";
 type RecordRow={draft:string;choice:"Draft"|"Keep"|"Revise"|"Skip";body:string;note:string;version:number};
 type PackageRow={id:string;digest:string;revision:number;parts:number;received:number};
 const endpoint="/ops/api/studio/hosted";
-export function HostedStudio({packages}:{packages:PackageRow[]}){
+type RequestRow={digest:string;draft:string};
+export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow[];initialRequests:RequestRow[];now:number}){
+  const [requests,setRequests]=useState(initialRequests);
+  const [clock,setClock]=useState(now);
+  useEffect(()=>{
+    const timer=setInterval(()=>setClock(Date.now()),60000);
+    return ()=>clearInterval(timer);
+  },[]);
+  const plan=proposalPlan(packages,clock);
   const [checks,setChecks]=useState<{intent:keyof typeof intents;status:string}[]>([]);
   async function verify(){
     setBusy(true);setChecks([]);setMessage("Checking identities…");
@@ -41,7 +50,7 @@ export function HostedStudio({packages}:{packages:PackageRow[]}){
     if(dirty||busy)return;
     setIndex(i);setSlide(0);setMessage("");
   }
-  async function open(p:PackageRow){
+  async function open(p:PackageRow,target?:string){
     if(dirty||busy)return;
     setBusy(true);setMessage("Checking media…");
     try{
@@ -58,7 +67,7 @@ export function HostedStudio({packages}:{packages:PackageRow[]}){
       if(!response.ok)throw Error();
       const saved:RecordRow[]=await response.json();
       setRows(value.drafts.map(d=>saved.find(s=>s.draft===d.id)??{draft:d.id,body:d.body,choice:"Draft",version:0,note:""}));
-      setPkg(value);select(0);
+      setPkg(value);select(Math.max(0,value.drafts.findIndex(d=>d.id===target)));
     }catch{setMessage("Could not verify this package. Refresh and check your session.")}
     finally{setBusy(false)}
   }
@@ -74,13 +83,19 @@ export function HostedStudio({packages}:{packages:PackageRow[]}){
       if(!response.ok)throw Error();
       const {version}=await response.json();
       window.dispatchEvent(new Event("marketing-review-saved"));
-      setRows(rows.map((r,i)=>i===index?{...r,version}:r));setDirty(false);setMessage("Saved to private review.");
+      setRows(rows.map((r,i)=>i===index?{...r,version}:r));setDirty(false);setMessage(row.choice==="Revise"?"Added to revision queue. No message sent.":"Review saved. Nothing sent to scheduler.");
+      setRequests(previous=>{
+        const rest=previous.filter(r=>r.digest!==pkg.digest||r.draft!==row.draft);
+        return row.choice==="Revise"?[...rest,{digest:pkg.digest,draft:row.draft}]:rest;
+      });
     }catch{setMessage("Save blocked. Copy your changes before refreshing to check for a newer decision or revision.")}
     finally{setBusy(false)}
   }
-  const label=(p:PackageRow)=>p.id===announcement?"Announcement week":p.id===carousel?"Carousel alternative":"Undated · "+p.id.replace("themela-five-","");
-  const weekly = active.filter(p => proposedWeekIds.includes(p.id));
-  const reserve = active.filter(p => !proposedWeekIds.includes(p.id));
+  const label=(p:PackageRow)=>p.id===announcement?"Announcement week":p.id===carousel?"Carousel alternative":p.id.replace("themela-five-","");
+  const weekly = active.filter(p => plan.weekly.includes(p.id));
+  const following = active.filter(p => plan.next.includes(p.id));
+  const earlier = plan.past.flatMap(slot=>active.filter(p=>p.id===slot.id));
+  const reserve = active.filter(p => !weekly.includes(p)&&!following.includes(p)&&!earlier.includes(p));
   const collectionButton = (p: PackageRow) => (
     <button key={p.digest} disabled={dirty || busy} aria-pressed={pkg?.digest === p.digest}
       onClick={() => open(p)}>{label(p)} · r{p.revision}</button>
@@ -90,9 +105,29 @@ export function HostedStudio({packages}:{packages:PackageRow[]}){
       <p>{active.length} collections · Drafts only · Publishing locked</p></div></header>
     <p>Keep records an editorial preference only. Check release status, clinical meaning and rights before use.</p>
     <nav aria-label="Upcoming week">
-      <strong>Upcoming week</strong>
-      {weekly.length ? weekly.map(collectionButton) : "No collection proposed yet."}
+      <strong>Review week of {plan.start}</strong>
+      {weekly.length ? weekly.map(collectionButton) : "No fresh three-creative collection available."}
     </nav>
+    <nav aria-label="Following week">
+      <strong>Next proposal · {plan.nextStart}</strong>
+      {following.length ? following.map(collectionButton) : "More reserve content needed."}
+    </nav>
+    <p>Each Monday (New York time), the next proposal becomes the badge week. {plan.remaining} more weeks in reserve.</p>
+    <section className="rounded-xl border border-teal-200 bg-teal-50 p-4">
+      <strong>Scheduler locked · No automatic transfer</strong>
+      <p>Keep saves this caption for a later approval. No account or time is assigned. Skip sets this caption aside.</p>
+      <details>
+        <summary className="cursor-pointer font-semibold">Revision queue · {requests.length} captions</summary>
+        <p>Choose Request changes and save. Open a request here to review the private note. Relay feedback to Studio manually. Save a different decision to close the request.</p>
+        <nav>{requests.map(r=>{
+          const source=active.find(p=>p.digest===r.digest);
+          return source&&<button key={r.digest+r.draft} disabled={dirty||busy} onClick={()=>open(source,r.draft)}>{label(source)} · {r.draft}</button>;
+        })}</nav>
+      </details>
+    </section>
+    {!!earlier.length&&<details><summary>Past proposals · {earlier.length}</summary>
+      <nav>{earlier.map((p,i)=><div key={p.digest}>{plan.past[i].start} {collectionButton(p)}</div>)}</nav>
+    </details>}
     <details>
       <summary className="cursor-pointer font-semibold">Reserve · {reserve.length} collections</summary>
       <p>These alternatives and undated drafts are excluded from the weekly badge.</p>
@@ -121,8 +156,8 @@ export function HostedStudio({packages}:{packages:PackageRow[]}){
         <label>Caption<textarea disabled={busy||historical} rows={9} maxLength={5000} value={row.body} onChange={e=>edit({body:e.target.value,choice:"Draft"})}/></label>
         {issue&&<p>{issue}</p>}
         <label>Private revision note<input disabled={busy||historical} maxLength={1500} value={row.note} onChange={e=>edit({note:e.target.value,choice:"Revise"})}/></label>
-        <div className={styles.reviewActions}><nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&!row.body.trim()} aria-pressed={row.choice===choice} onClick={()=>edit({choice})}>{choice}</button>)}</nav>
-        <button disabled={busy||!dirty||historical} onClick={save}>Save review</button>
+        <div className={styles.reviewActions}><nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&!row.body.trim()} aria-pressed={row.choice===choice} onClick={()=>edit({choice})}>{choice==="Revise"?"Request changes":choice}</button>)}</nav>
+        <button disabled={busy||!dirty||historical} onClick={save}>{row.choice==="Revise"?"Save revision request":"Save review"}</button>
         {dirty&&<button disabled={busy} onClick={()=>{setDirty(false);location.reload()}}>Discard and reload</button>}</div>
       </section>
     </div>}

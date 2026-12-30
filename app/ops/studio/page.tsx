@@ -1,5 +1,5 @@
 import {HostedStudio} from "../_components/hosted-studio";
-import {listPackages} from "@/lib/ops/hosted-store";
+import {listPackages,openRequests} from "@/lib/ops/hosted-store";
 import {claimDue} from "@/lib/ops/studio-health";
 import {resolveFive} from "@/lib/ops/studio-five";
 import {receipts} from "@/lib/ops/studio-pickup";
@@ -13,8 +13,8 @@ export const dynamic="force-dynamic";
 
 export default async function StudioPage(){
   if(process.env.VERCEL_ENV==="production"){
-    const packages=await listPackages().catch(()=>null);
-    return packages?<HostedStudio packages={packages}/>:<p role="alert">Private draft storage unavailable. Review is locked.</p>;
+    const data=await Promise.all([listPackages(),openRequests()]).catch(()=>null);
+    return data?<HostedStudio packages={data[0]} initialRequests={data[1]} now={Date.now()}/>:<p role="alert">Private draft storage unavailable. Review is locked.</p>;
   }
   if(process.env.NODE_ENV !== "development") notFound();
   const incoming=await inventory().catch(()=>null);
