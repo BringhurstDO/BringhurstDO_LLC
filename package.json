@@ -28,6 +28,7 @@
     "ops:check-x-media-upload": "npx tsx scripts/check-x-media-upload.ts",
     "ops:check-hashtag-pipeline": "npx tsx scripts/check-hashtag-pipeline.ts",
     "ops:launch-preview": "node scripts/check-launch.mjs --build-only",
+    "ops:feedback": "node --import tsx scripts/studio-feedback.ts",
     "ops:relay": "node --import tsx scripts/relay-studio.ts",
     "ops:backup-hosted": "node --env-file=.env.local --import tsx scripts/backup-hosted.ts",
     "ops:check-hosted": "node --conditions=react-server --import tsx scripts/check-hosted.ts",

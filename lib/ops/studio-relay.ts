@@ -1,3 +1,4 @@
+import {pullFeedback} from "./studio-feedback-pull";
 import {readFile,writeFile,mkdir,lstat} from "node:fs/promises";
 import {join} from "node:path";
 import {inventory,archive} from "./studio-drop";
@@ -46,6 +47,7 @@ async function flush(){
       sent++;
     }catch{failed++}
   }
+  await pullFeedback().catch(()=>console.warn("Studio feedback refresh pending"));
   if(failed)throw Error(failed+" drafts still waiting for hosted receipt");
   return sent;
 }

@@ -1,3 +1,4 @@
+import {StudioHandoff} from "@/app/ops/_components/studio-handoff";
 import { BoundaryPill, OpsPageHeader, opsShellClass } from "@/app/ops/_components/ops-ui";
 import { PublishCalendarPanel } from "@/app/ops/_components/publish-calendar-panel";
 import { opsDashboardData } from "@/lib/ops/mock-data";
@@ -20,6 +21,7 @@ export default async function OpsPublishCalendarPage({
 
   return (
     <main>
+      {process.env.VERCEL_ENV==="production"&&<div className={opsShellClass}><StudioHandoff calendar/></div>}
       <OpsPageHeader
         eyebrow="Phase 8B — publish calendar"
         title="Publish Calendar"
