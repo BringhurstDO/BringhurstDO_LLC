@@ -3,7 +3,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import {OPS_SCHEDULE_BUCKETS} from "@/lib/ops/platform-schedule-defaults";
 import {zonedParts} from "@/lib/ops/studio-week";
-import {nextWindow} from "@/lib/ops/studio-delivery";
+import {onCalendar,nextWindow} from "@/lib/ops/studio-delivery";
 import type {Offer,Delivery,Slot} from "@/lib/ops/studio-delivery";
 import type {Receipt} from "@/lib/ops/studio-handoff";
 import {intents} from "@/lib/ops/studio-five";
@@ -34,8 +34,8 @@ function Summary({item:i,slots,changeTime}:{item:Offer}&Picker){
    <p className="whitespace-pre-wrap">{i.body}</p>
  </div>;
 }
-export function StudioHandoff({proposal,disabled=false,refresh=0,calendar=false,single,slots,changeTime}:{
- proposal?:string;disabled?:boolean;refresh?:number;calendar?:boolean;single?:{draft:string;version:number;body:string};
+export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,calendar=false,single,slots,changeTime}:{
+ onJobs?:(jobs:Delivery[])=>void;proposal?:string;disabled?:boolean;refresh?:number;calendar?:boolean;single?:{draft:string;version:number;body:string};
 }&Picker){
  const [jobs,setJobs]=useState<Delivery[]>();
  const [old,setOld]=useState<Receipt[]>([]);
@@ -57,7 +57,7 @@ export function StudioHandoff({proposal,disabled=false,refresh=0,calendar=false,
      return response.json();
    }
    if(!singleId){
-     read(path).then(data=>{if(live)setJobs(data)}).catch(()=>{if(live)setMessage("Refresh to check scheduled posts.")});
+     read(path).then(data=>{if(live){setJobs(data);onJobs?.(data)}}).catch(()=>{if(live)setMessage("Refresh to check scheduled posts.")});
      if(calendar)read("/ops/api/studio/handoff").then(data=>{if(live)setOld(data)}).catch(()=>{if(live)setMessage("Prior receipts unavailable.")});
    }
    const timer=setTimeout(()=>{
@@ -67,7 +67,7 @@ export function StudioHandoff({proposal,disabled=false,refresh=0,calendar=false,
      .catch(()=>{if(live){setMessage("Could not verify this proposal. Reload before sending.");setChoices([]);setVerified(selection)}});
    },250);
    return ()=>{live=false;clearTimeout(timer)};
- },[proposal,refresh,calendar,singleId,disabled,reload,selection,valid]);
+ },[onJobs,proposal,refresh,calendar,singleId,disabled,reload,selection,valid]);
  async function submit(items:Offer[],cancel?:string){
    if(disabled||busy)return;
    setBusy(true);setMessage("");
@@ -76,19 +76,22 @@ export function StudioHandoff({proposal,disabled=false,refresh=0,calendar=false,
        body:JSON.stringify(cancel?{action:"cancel",token:cancel}:{action:"schedule-and-publish",digest:proposal,slots:items.map(({draft,date,time})=>({draft,date,time})),tokens:items.map(i=>i.token)})});
      if(!response.ok)throw Error();
      const data:Delivery[]=await response.json();
-     setJobs(data);
+     setJobs(data);onJobs?.(data);
      if(!cancel&&!items.every(i=>data.some(j=>j.item.token===i.token&&j.state==="Scheduled")))throw Error();
      setMessage(cancel?"Schedule cancelled.":items.length+" scheduled for automatic publication.");
-     window.dispatchEvent(new Event("studio-calendar-updated"));
+     window.dispatchEvent(new CustomEvent("studio-calendar-updated",{detail:cancel?null:items.length}));
    }catch{setMessage("Could not confirm. Check the calendar and refresh before retrying.")}
    finally{setBusy(false);setChoices(undefined);setReload(n=>n+1)}
  }
  useEffect(()=>{
-   const update=()=>setReload(n=>n+1);
+   const update=(event:Event)=>{
+     setReload(n=>n+1);
+     if(!singleId&&event instanceof CustomEvent&&event.detail)setMessage(event.detail+" scheduled for automatic publication.");
+   };
    window.addEventListener("studio-calendar-updated",update);
    return ()=>window.removeEventListener("studio-calendar-updated",update);
- },[]);
- const current=choices?.filter(i=>i.digest===proposal&&(!single||i.draft===single.draft&&i.version===single.version&&i.body===single.body));
+ },[singleId]);
+ const current=choices?.filter(i=>!onCalendar(i.block)&&i.digest===proposal&&(!single||i.draft===single.draft&&i.version===single.version&&i.body===single.body));
  const ready=checking?[]:current?.filter(i=>!i.block)??[];
  const conflict=ready.some((i,n)=>ready.some((j,m)=>n!==m&&i.accountId===j.accountId&&i.when===j.when));
  const send=single&&!ready.length&&!checking&&current?.[0]?.block?<div role="status" className="grid gap-2">
@@ -105,14 +108,15 @@ export function StudioHandoff({proposal,disabled=false,refresh=0,calendar=false,
      <p>Sending authorizes automatic publication at the displayed New York time. No further approval is required.</p>
      {!valid?<p>Choose a date for each post.</p>:checking?<p>Checking accounts and times…</p>:conflict?<p>Choose different times for posts on the same account.</p>:null}
      {single?<>{current?.map(i=><Summary key={i.draft} item={i} slots={slots} changeTime={busy?undefined:changeTime}/>)}{choices&&!current?.length&&<p>Reload to verify this saved caption.</p>}{send}</>:
-       <details><summary className="cursor-pointer font-semibold">Review kept posts · {ready.length} eligible</summary>
+       !!current?.length&&<details><summary className="cursor-pointer font-semibold">Review kept posts · {ready.length} eligible</summary>
        <p>Only the eligible posts below will be sent. Blocked, skipped and undecided captions and revision requests stay out.</p>
        {current?.map(i=><Summary key={i.draft} item={i} slots={slots} changeTime={busy?undefined:changeTime}/>)}{send}</details>}
    </>}
-   {!proposal&&!calendar&&<p>Open a weekly proposal to schedule posts.</p>}
+   {!calendar&&!single&&jobs?.some(j=>["Missed window","Check provider","Blocked"].includes(j.state))&&
+     <p>Check the publishing calendar for delivery issues.</p>}
    <p role="status">{message}</p>
    {!single&&jobs?.length===0&&calendar&&<p>No Studio posts on this calendar.</p>}
-   {!single&&jobs?.map(({item,state})=><details key={item.token} className="bg-white p-3">
+   {calendar&&jobs?.map(({item,state})=><details key={item.token} className="bg-white p-3">
      <summary>{state} · {item.date} {item.time} ET · {intents[item.intent]} · {item.file}</summary>
      <Summary item={item}/>
      {["Scheduled","Missed window"].includes(state)&&<button disabled={busy||disabled} onClick={()=>submit([],item.token)}>Cancel schedule</button>}

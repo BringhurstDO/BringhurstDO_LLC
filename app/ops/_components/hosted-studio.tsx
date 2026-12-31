@@ -1,6 +1,6 @@
 "use client";
 
-import type {Slot} from "@/lib/ops/studio-delivery";
+import {reviewQueue,type Delivery,type Slot} from "@/lib/ops/studio-delivery";
 import {StudioHandoff} from "./studio-handoff";
 import {creativeFeedback,reasons} from "@/lib/ops/studio-feedback";
 import {proposalPlan} from "@/lib/ops/studio-proposals";
@@ -37,11 +37,18 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
   const active=packages.filter(p=>!packages.some(q=>q.id===p.id&&q.revision>p.revision));
   const [pkg,setPkg]=useState<StudioPackage>();
   const [rows,setRows]=useState<RecordRow[]>([]);
-  const [index,setIndex]=useState(0);
+  const [selected,setIndex]=useState(0);
   const [slide,setSlide]=useState(0);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [dirty,setDirty]=useState(false);
+  const [jobs,setJobs]=useState<Delivery[]>([]);
+  const [aside,setAside]=useState(false);
+  const historical=!!pkg&&!active.some(p=>p.digest===pkg.digest);
+  const visible=!pkg?[]:historical
+    ?rows.map((_,i)=>i):reviewQueue(pkg.digest,rows,jobs,aside);
+  if(dirty&&!visible.includes(selected))visible.push(selected);
+  const index=visible.includes(selected)?selected:visible[0]??-1;
   const row=rows[index];
   const draft=pkg?.drafts[index];
   const asset=draft?.media[0];
@@ -50,11 +57,11 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
   const previous=current&&packages.filter(p=>p.id===current.id&&p.revision<current.revision)
     .sort((a,b)=>b.revision-a.revision)[0];
   const [times,setTimes]=useState<Record<string,Slot[]>>({});
-  const slots=current?times[current.digest]:undefined;
+  const remaining=current?reviewQueue(current.digest,rows,jobs):[];
+  const slots=current?times[current.digest]?.filter(s=>remaining.some(i=>rows[i].draft===s.draft)):undefined;
   function changeTime(slot:Slot){
     if(current)setTimes(old=>({...old,[current.digest]:[...(old[current.digest]??[]).filter(t=>t.draft!==slot.draft),slot]}));
   }
-  const historical=current&&!active.includes(current);
   const held=asset==="thursday"||multi||!!current&&Date.now()-current.received>=30*86400000;
   const issue=row?claimIssue(row.body,undefined,asset==="rename"):"";
   function select(i:number){
@@ -78,11 +85,12 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
       if(!response.ok)throw Error();
       const saved:RecordRow[]=await response.json();
       setRows(value.drafts.map(d=>saved.find(s=>s.draft===d.id)??{draft:d.id,body:d.body,choice:"Draft",version:0,note:""}));
-      setPkg(value);select(Math.max(0,value.drafts.findIndex(d=>d.id===target)));
+      setAside(!!target);setPkg(value);select(Math.max(0,value.drafts.findIndex(d=>d.id===target)));
     }catch{setMessage("Could not verify this package. Refresh and check your session.")}
     finally{setBusy(false)}
   }
   function edit(patch:Partial<RecordRow>){
+    setIndex(index);
     setRows(rows.map((r,i)=>i===index?{...r,...patch}:r));setDirty(true);setMessage("Unsaved changes");
   }
   async function reuseEarlierNote(){
@@ -146,7 +154,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
     </nav>
     <p>Each Monday (New York time), the next proposal becomes the badge week. {plan.remaining} more weeks in reserve.</p>
     <section className="rounded-xl border border-teal-200 bg-teal-50 p-4">
-      <StudioHandoff disabled={dirty||busy} refresh={refresh} slots={slots} changeTime={changeTime} proposal={current&&[...weekly,...following,...earlier].includes(current)?current.digest:undefined}/>
+      <StudioHandoff onJobs={setJobs} disabled={dirty||busy} refresh={refresh} slots={slots} changeTime={changeTime} proposal={current&&[...weekly,...following,...earlier].includes(current)?current.digest:undefined}/>
       <p>Check the proposed account and time before sending. Skip sets this caption aside.</p>
       <details>
         <summary className="cursor-pointer font-semibold">Revision queue · {requests.length} captions</summary>
@@ -175,10 +183,18 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
       <p>Provider identity alone cannot confirm posting rights.</p>
     </details>
     <p role="status">{message}</p>
+    {pkg&&!historical&&<nav>
+      <strong>{visible.length} {aside?"returned or skipped":"remaining"} captions</strong>
+      <button disabled={busy||dirty} onClick={()=>{setAside(!aside);select(-1)}}>
+        {aside?"Back to remaining posts":"View returned and skipped"}
+      </button>
+    </nav>}
+    {pkg&&!visible.length&&!busy&&<p>{aside?"No returned or skipped captions.":"All caught up for this collection."}</p>}
     {pkg&&draft&&row&&<div className={styles.grid}>
-      <aside><progress aria-label="Review progress" max={rows.length||1} value={rows.filter(r=>r.choice!=="Draft").length}/><strong>{rows.filter(r=>r.choice!=="Draft").length} of {rows.length} reviewed</strong>
-        {!multi&&pkg.assets.map(a=><button key={a.id} disabled={dirty||busy} aria-pressed={asset===a.id}
-          onClick={()=>select(pkg.drafts.findIndex(d=>d.id===a.id+"--brand-linkedin"))}>{a.mime==="image/png"&&<Media thumbnail pkg={pkg} id={a.id}/>}{a.id}</button>)}
+      <aside>
+        {!multi&&pkg.assets.filter(a=>visible.some(i=>pkg.drafts[i].media[0]===a.id)).map(a=>
+          <button key={a.id} disabled={dirty||busy} aria-pressed={asset===a.id}
+            onClick={()=>select(visible.find(i=>pkg.drafts[i].media[0]===a.id)!)}>{a.mime==="image/png"&&<Media thumbnail pkg={pkg} id={a.id}/>}{a.id}</button>)}
       </aside>
       <div><Media key={pkg.digest+draft.media[slide]} pkg={pkg} id={draft.media[slide]}/>
         {multi&&draft.media.map((id,i)=><button key={id} aria-pressed={slide===i} onClick={()=>setSlide(i)}>Slide {i+1}</button>)}</div>
@@ -188,7 +204,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
           if(dirty&&!event.repeat&&row.choice!=="Revise")void save();
         }
       }}><small>{historical?"Superseded · Read only":held?"Held · Verify release and claims":"Unscheduled"} · {row.choice}</small>
-        {!multi&&<nav>{destinations.map(k=><button key={k} disabled={dirty||busy} aria-pressed={row.draft===asset+"--"+k}
+        {!multi&&<nav>{destinations.filter(k=>visible.some(i=>rows[i].draft===asset+'--'+k)).map(k=><button key={k} disabled={dirty||busy} aria-pressed={row.draft===asset+"--"+k}
           onClick={()=>select(pkg.drafts.findIndex(d=>d.id===asset+"--"+k))}>{intents[k]}</button>)}</nav>}
         <label>Caption<textarea disabled={busy||historical} rows={9} maxLength={5000} value={row.body} onChange={e=>edit({body:e.target.value,choice:"Draft"})}/></label>
         {issue&&<p>{issue}</p>}
@@ -214,7 +230,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
         <div className={styles.reviewActions}><nav>{(["Keep","Revise","Skip","Draft"] as const).map(choice=><button key={choice} disabled={busy||historical||choice==="Keep"&&(!row.body.trim()||row.choice==="Keep"&&!dirty)} aria-pressed={row.choice===choice} onClick={()=>choice==="Keep"?void save({...row,choice,creativeFeedback:""}):edit({choice})}>{choice==="Revise"?"Request changes":choice}</button>)}</nav>
         <button title={row.choice==="Revise"?undefined:"Ctrl or Command + Enter"} aria-keyshortcuts={row.choice==="Revise"?undefined:"Control+Enter Meta+Enter"} disabled={busy||!dirty||historical} onClick={()=>save()}>{row.choice==="Revise"?"Save and share request with Studio":"Save review"}</button>
         {dirty&&<button disabled={busy} onClick={()=>{setDirty(false);location.reload()}}>Discard and reload</button>}</div>
-        {row.choice==="Keep"&&!dirty&&!historical&&<StudioHandoff key={pkg.digest+row.draft+row.version} single={row}
+        {row.choice==="Keep"&&!dirty&&!historical&&<StudioHandoff onJobs={setJobs} key={pkg.digest+row.draft+row.version} single={row}
           slots={slots} changeTime={changeTime} proposal={current&&[...weekly,...following,...earlier].includes(current)?current.digest:undefined}
           disabled={busy} refresh={refresh}/>}
       </section>

@@ -40,3 +40,15 @@ export function nextWindow(now:number){
  }
  throw Error("No upcoming window");
 }
+
+export function onCalendar(state:string){
+  return ["Scheduled","Sending","Published"].includes(state);
+}
+
+export function reviewQueue(digest:string,rows:{draft:string;choice:string}[],
+  jobs:Pick<Delivery,"state"|"item">[],aside=false){
+  return rows.flatMap((row,index)=>{
+    if(jobs.some(j=>j.item.digest===digest&&j.item.draft===row.draft&&onCalendar(j.state)))return [];
+    return (row.choice==="Revise"||row.choice==="Skip")===aside?[index]:[];
+  });
+}
