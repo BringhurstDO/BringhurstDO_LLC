@@ -28,13 +28,15 @@ export function editorialReview(item:Candidate,slot:Slot|undefined,version:numbe
   const reason=item.block==="Verify release and claims"
     ?item.asset==="thursday"?"Thursday requires a release check.":"This package is at least 30 days old."
     :"";
-  const editorialHold=[reason,issue].filter(Boolean).join(" ");
+  const guidance=issue&&/https:\/\/themelahealth\.com\/?(?=\s|$)/.test(item.body)
+    ?"Review the Themela link and any claims. An override keeps the link in the caption.":issue;
+  const editorialHold=[reason,guidance].filter(Boolean).join(" ");
   if(!editorialHold||!slot?.overrideVersion||slot.overrideVersion!==version||slot.draft!==item.draft)
     return {...item,editorialHold};
   return {...item,block:"",editorialHold,overrideVersion:version};
 }
 
-export function retime(item:Candidate,slot:Slot|undefined,now:number,dispatch=false):Candidate{
+export function retime(item:Candidate,slot:Slot|undefined,now:number,dispatch=false):Candidate & {overrideVersion?:number}{
   const {date,time}=slot??item;
   const when=zonedIso(date,time);
   const previous=item.block==="Proposed time passed"?"":item.block;

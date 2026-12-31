@@ -162,7 +162,7 @@ export function draftHasLegacyTemplateArtifacts(body: string) {
 
 // Validate the rest of the caption with the ordinary publishing rules.
 // Permit one standalone homepage URL, including before a disclosure.
-export function studioFacebookBody(body:string){
+export function reviewedStudioBody(body:string){
   const link=/(?<!\S)https:\/\/themelahealth\.com\/?(?=\s|$)/;
   const masked=body.replace(link,"Themela homepage");
   if(masked!==body && body.replace(link,"").trim() &&

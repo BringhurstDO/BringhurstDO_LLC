@@ -8,7 +8,7 @@ import {resolveAutopublishConfig} from "./autopublish-config";
 import {editorialReview,retime,type Slot,sameSelection,type Delivery,type Offer} from "./studio-delivery";
 import {createDatabaseOpsPersistenceAdapter} from "./persistence-db";
 import {platformScheduleBucketId,OPS_SCHEDULE_BUCKETS} from "./platform-schedule-defaults";
-import {sanitizePublishableBody,studioFacebookBody} from "./publishable-copy";
+import {sanitizePublishableBody,reviewedStudioBody} from "./publishable-copy";
 import {maxUploadBytesForContentType} from "./ops-media-kind";
 
 const current=`not exists(select 1 from themela_drafts.packages p where p.package=j.package and p.digest<>j.digest and p.revision>(select revision from themela_drafts.packages where digest=j.digest))
@@ -48,7 +48,8 @@ export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promi
      !process.env.BLOB_READ_WRITE_TOKEN?"Media storage unavailable":!row||!target?"Refresh the proposal":
      accountIssue?accountIssue:occupied?"Time already reserved":
      Number(row.size)>maxUploadBytesForContentType(row.mime)?"Media too large":
-     (i.intent==="facebook"?studioFacebookBody(i.body):sanitizePublishableBody(i.body))!==i.body?
+     i.intent==="instagram"&&i.body.length>2200?"Shorten the Instagram caption to 2200 characters":
+     (i.overrideVersion?reviewedStudioBody(i.body):sanitizePublishableBody(i.body))!==i.body?
        "Edit the caption to remove unsupported links, internal notes or extra whitespace." :
      i.intent==="x"&&i.body.length>xSinglePostLimit?"Shorten the X caption to "+xSinglePostLimit+" characters":"");
    const data={...i,...(check&&"label" in check&&typeof check.label==="string"&&check.label?{account:check.label}:{}),digest,block,packageId:batch.id,version:Number(row?.version),target:target?.id??"",binding:check?.binding??""};

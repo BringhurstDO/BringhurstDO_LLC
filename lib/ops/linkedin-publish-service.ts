@@ -18,6 +18,7 @@ import {
 import {
   containsPublishableArtifact,
   sanitizePublishableBody,
+  reviewedStudioBody,
 } from "@/lib/ops/publishable-copy";
 import {
   fetchPublicMediaBytes,
@@ -53,6 +54,7 @@ export type LinkedInDraftPublishInput = {
   publishingProjectId?: OpsProjectId;
   sourceProjectId?: OpsProjectId;
   title?: string;
+  studioOverride?: boolean;
   trigger: "autopublish" | "manual";
   requiredHashtags?: string[];
   socialMentions?: OpsSocialMention[];
@@ -164,7 +166,7 @@ export async function publishLinkedInDraft(
   let body: string;
   try {
     body = appendRequiredSocialMetadata({
-      body: sanitizePublishableBody(input.body),
+      body: input.studioOverride ? reviewedStudioBody(input.body) : sanitizePublishableBody(input.body),
       hashtags: input.requiredHashtags,
       mentions: input.socialMentions,
       platform: "LinkedIn",
@@ -189,6 +191,9 @@ export async function publishLinkedInDraft(
     };
   }
 
+  if (input.studioOverride && body !== input.body) {
+    return {ok:false,error:{code:"body_invalid",message:"Cannot publish the exact reviewed caption."}};
+  }
   if (!body.trim()) {
     return {
       ok: false,
@@ -210,7 +215,7 @@ export async function publishLinkedInDraft(
     };
   }
 
-  if (containsLinkedInPublishUrl(body)) {
+  if (containsLinkedInPublishUrl(body) && !input.studioOverride) {
     return {
       ok: false,
       error: {

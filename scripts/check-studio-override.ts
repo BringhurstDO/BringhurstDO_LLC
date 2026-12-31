@@ -24,3 +24,21 @@ assert.equal(editorialReview({...item,block:"Check account mapping"},slot,2).blo
 assert.throws(()=>sameSelection([{...approved,token:"x",block:"Verify account"} as Offer],["x"]));
 assert.ok(!slotsSchema.safeParse([{...slot,overrideVersion:true}]).success);
 console.log("Editorial override checks passed");
+
+import {reviewedStudioBody,sanitizePublishableBody} from "../lib/ops/publishable-copy";
+import {buildLinkedInCommentaryPayload,buildXTextPayload} from "../lib/ops/social-publish-payload";
+for(const intent of ["brand-linkedin","personal-linkedin","x","facebook","instagram"] as const){
+ const linked={...item,intent,draft:"pilot--"+intent,asset:"pilot",block:"Review claims",body:"Explore the pilot at https://themelahealth.com/"};
+ const selection={...slot,draft:linked.draft};
+ assert.notEqual(sanitizePublishableBody(linked.body),linked.body);
+ assert.ok(editorialReview(linked,undefined,2).block);
+ assert.ok(editorialReview(linked,selection,3).block);
+ const ready=retime(editorialReview(linked,selection,2),selection,now);
+ assert.equal(ready.overrideVersion,2);
+ assert.equal(ready.block,"");
+ const text=reviewedStudioBody(ready.body);
+ assert.equal(text,linked.body);
+ if(intent.endsWith("linkedin"))assert.equal(buildLinkedInCommentaryPayload(text).commentary,text);
+ if(intent==="x")assert.equal(buildXTextPayload(text).text,text);
+}
+console.log("All five destination overrides passed");

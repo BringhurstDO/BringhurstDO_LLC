@@ -33,7 +33,7 @@ function Summary({item:i,slots,changeTime}:{item:Offer}&Picker){
      <label className="flex items-start gap-2">
        <input type="checkbox" className="mt-1" checked={!!overrideVersion}
          onChange={e=>changeTime({draft:i.draft,date,time,overrideVersion:e.target.checked?i.version:undefined})}/>
-       <span><strong>Override editorial hold</strong><br/>I verified release availability and claims for this caption and media on {intents[i.intent]}.</span>
+       <span><strong>Override editorial hold</strong><br/>I verified release availability, links and claims for this caption and media on {intents[i.intent]}.</span>
      </label>
      <small>Applies only to this version. Send to scheduler still required.</small>
    </div>}

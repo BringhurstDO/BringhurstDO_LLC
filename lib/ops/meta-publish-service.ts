@@ -3,7 +3,7 @@ import "server-only";
 import {
   containsPublishableArtifact,
   sanitizePublishableBody,
-  studioFacebookBody,
+  reviewedStudioBody,
 } from "@/lib/ops/publishable-copy";
 import {
   getReadyInstagramPublishConnection,
@@ -51,7 +51,7 @@ export type MetaDraftPublishInput = {
   publishingProjectId?: OpsProjectId;
   sourceProjectId?: OpsProjectId;
   title?: string;
-  studioFacebook?: boolean;
+  studioOverride?: boolean;
   trigger: "autopublish" | "manual";
   requiredHashtags?: string[];
   socialMentions?: OpsSocialMention[];
@@ -169,7 +169,7 @@ export async function publishMetaDraft(
     let sanitizedBody: string;
     try {
       sanitizedBody = appendRequiredSocialMetadata({
-        body: sanitizePublishableBody(input.body),
+        body: input.studioOverride ? reviewedStudioBody(input.body) : sanitizePublishableBody(input.body),
         hashtags: input.requiredHashtags,
         mentions: input.socialMentions,
         platform: "Instagram",
@@ -184,6 +184,9 @@ export async function publishMetaDraft(
       };
     }
 
+    if (input.studioOverride && (sanitizedBody !== input.body || sanitizedBody.length>2200)) {
+      return {ok:false,error:{code:"body_invalid",message:"Cannot publish the exact reviewed caption."}};
+    }
     if (!sanitizedBody.trim()) {
       return {
         ok: false,
@@ -360,7 +363,7 @@ export async function publishMetaDraft(
   let sanitizedBody: string;
   try {
     sanitizedBody = appendRequiredSocialMetadata({
-      body: input.studioFacebook ? studioFacebookBody(input.body) : sanitizePublishableBody(input.body),
+      body: input.studioOverride ? reviewedStudioBody(input.body) : sanitizePublishableBody(input.body),
       hashtags: input.requiredHashtags,
       mentions: input.socialMentions,
       platform: "Facebook",
@@ -375,7 +378,7 @@ export async function publishMetaDraft(
     };
   }
 
-  if (input.studioFacebook && sanitizedBody !== input.body) {
+  if (input.studioOverride && sanitizedBody !== input.body) {
     return { ok:false, error:{code:"body_invalid",message:"Studio caption changed during formatting."} };
   }
 

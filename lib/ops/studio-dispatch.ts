@@ -30,13 +30,13 @@ async function dispatch(i:Offer){
     claimed=true;
     const uploaded=await uploadOpsIgScreenshot({bytes,contentType:blob.type,originalName:i.file,projectId:"syncsoap"});
     if(uploaded.storage!=="vercel-blob")throw Error();
-    const input={accountId:i.accountId,publicationTargetId:i.target,assetLocation:uploaded.assetLocation,
+    const input={studioOverride:!!i.overrideVersion&&i.overrideVersion===i.version,accountId:i.accountId,publicationTargetId:i.target,assetLocation:uploaded.assetLocation,
       body:i.body,contentPackageId:"studio-"+i.digest,platformDraftId:"studio-"+i.token,
       sourceProjectId:"syncsoap",publishingProjectId:i.intent==="personal-linkedin"?"bringhurstdo":"syncsoap",
       trigger:"autopublish",requiredHashtags:[],socialMentions:[]} as const;
     attempted=true;
     const result=i.intent==="x"?await publishXDraft({...input,studioMediaHash:i.mediaHash,imageUrl:uploaded.assetLocation,requiredHashtags:[],socialMentions:[]}):
-      i.intent==="instagram"||i.intent==="facebook"?await publishMetaDraft({...input,studioFacebook:i.intent==="facebook",requiredHashtags:[],socialMentions:[],platform:i.intent==="instagram"?"Instagram":"Facebook"}):
+      i.intent==="instagram"||i.intent==="facebook"?await publishMetaDraft({...input,requiredHashtags:[],socialMentions:[],platform:i.intent==="instagram"?"Instagram":"Facebook"}):
       await publishLinkedInDraft({...input,requiredHashtags:[],socialMentions:[]});
     if(!result.ok)throw Error();
     await sql.query("update themela_drafts.delivery set state='Published',updated=now(),url=$2 where token=$1",[i.token,result.result.postUrl]);

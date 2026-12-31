@@ -4,6 +4,7 @@ import { xSinglePostLimit } from "@/lib/ops/draft-template";
 import {
   containsPublishableArtifact,
   sanitizePublishableBody,
+  reviewedStudioBody,
 } from "@/lib/ops/publishable-copy";
 import { saveSocialPublishLog } from "@/lib/ops/social-connections-db";
 import { appendRequiredSocialMetadata } from "@/lib/ops/social-metadata";
@@ -43,6 +44,7 @@ export type XDraftPublishInput = {
   publishingProjectId?: OpsProjectId;
   sourceProjectId?: OpsProjectId;
   title?: string;
+  studioOverride?: boolean;
   trigger: "autopublish" | "manual";
   requiredHashtags?: string[];
   socialMentions?: OpsSocialMention[];
@@ -149,7 +151,7 @@ export async function publishXDraft(
   let body: string;
   try {
     body = appendRequiredSocialMetadata({
-      body: sanitizePublishableBody(input.body, { title: input.title }),
+      body: input.studioOverride ? reviewedStudioBody(input.body) : sanitizePublishableBody(input.body, { title: input.title }),
       hashtags: input.requiredHashtags,
       mentions: input.socialMentions,
       platform: "X",
@@ -164,6 +166,9 @@ export async function publishXDraft(
     };
   }
 
+  if (input.studioOverride && body !== input.body) {
+    return {ok:false,error:{code:"body_invalid",message:"Cannot publish the exact reviewed caption."}};
+  }
   if (!body.trim()) {
     return {
       ok: false,
