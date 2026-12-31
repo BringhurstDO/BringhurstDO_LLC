@@ -23,7 +23,7 @@ export default async function OpsLayout({
   const reviewer = opsRoleFromHeaders(await headers()) === "reviewer";
   return (
     <div className="opsFrame">
-      <OpsTopNav />
+      <OpsTopNav reviewer={reviewer} />
       <div className="opsCanvas">
         {reviewer ? (
           <p className="mx-auto mb-4 max-w-6xl rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
