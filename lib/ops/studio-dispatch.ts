@@ -35,7 +35,7 @@ async function dispatch(i:Offer){
       sourceProjectId:"syncsoap",publishingProjectId:i.intent==="personal-linkedin"?"bringhurstdo":"syncsoap",
       trigger:"autopublish",requiredHashtags:[],socialMentions:[]} as const;
     attempted=true;
-    const result=i.intent==="x"?await publishXDraft({...input,requiredHashtags:[],socialMentions:[]}):
+    const result=i.intent==="x"?await publishXDraft({...input,studioMediaHash:i.mediaHash,imageUrl:uploaded.assetLocation,requiredHashtags:[],socialMentions:[]}):
       i.intent==="instagram"||i.intent==="facebook"?await publishMetaDraft({...input,requiredHashtags:[],socialMentions:[],platform:i.intent==="instagram"?"Instagram":"Facebook"}):
       await publishLinkedInDraft({...input,requiredHashtags:[],socialMentions:[]});
     if(!result.ok)throw Error();

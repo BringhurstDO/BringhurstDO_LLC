@@ -6,12 +6,13 @@ import {resolveAuthorUrn} from "./linkedin-client";
 import {META_GRAPH_URL} from "./meta-client";
 import {verifyStudioMeta} from "./studio-meta";
 import {findLinkedFacebookPageAccount,resolveMetaConfig} from "./meta-config";
+import {getReadyXConnection} from "./x-connection";
 import {resolveXConfig} from "./x-config";
 import {resolveAuthorIdentity} from "./x-client";
 import {resolveFive} from "./studio-five";
 import {opsDashboardData} from "./mock-data";
 
-export async function checkDestinations(){
+export async function checkDestinations(renewX=false){
  const mappings=resolveFive(opsDashboardData.publicationTargets,opsDashboardData.accountRegistry);
  const checks=[
   ["brand-linkedin","LinkedIn","account-syncsoap-linkedin","w_organization_social"],
@@ -49,7 +50,8 @@ export async function checkDestinations(){
     const r=await loadSocialConnection(platform,id);
     if(!r)return report("No stored connection");
     if(r.accountId!==id||r.platform!==platform)return report("Identity mismatch");
-    if(!(Date.parse(r.expiresAt)>Date.now()+300000))return report("Expired or expiry unavailable");
+    const expired=!(Date.parse(r.expiresAt)>Date.now()+300000);
+    if(expired&&platform!=="X")return report("Expired or expiry unavailable");
     const permission=r.scopes.includes(scope)?"Posting scope on file":"Posting scope unconfirmed";
     const identity=(match:boolean)=>report((match?"Provider ID matches stored ID":"Provider ID mismatch")+" · "+permission,match&&r.scopes.includes(scope)&&r.authorUrn?createHash("sha256").update(JSON.stringify([id,r.authorUrn])).digest("hex"):"");
     if(platform==="LinkedIn"){
@@ -63,7 +65,18 @@ export async function checkDestinations(){
     }
     const c=resolveXConfig();
     const accounts=c.ok?c.config.accounts.filter(a=>a.accountId===id):[];
-    if(accounts.length!==1)return report("Check X configuration");
+    if(!c.ok||accounts.length!==1)return report("Check X configuration");
+    if(!r.scopes.includes("media.write")||!r.scopes.includes(scope))return report("Reconnect X for media and posting permissions");
+    if(!/^urn:x:user:[0-9]+$/.test(r.authorUrn))return report("Verify X identity");
+    if(expired){
+      if(!r.refreshTokenCipher||!r.scopes.includes("offline.access"))return report("Reconnect X to renew publishing access");
+      // A preview never rotates credentials. Verify the renewed identity on send and dispatch.
+      if(!renewX)return {...identity(true),status:"Stored X connection - renewal and identity check required on send"};
+      const ready=await getReadyXConnection(c.config,accounts[0]);
+      if(!ready.ok)return report("Reconnect X - access renewal failed");
+      return identity(ready.value.authorUrn===r.authorUrn&&
+        (await resolveAuthorIdentity(accounts[0],ready.value.accessToken)).authorUrn===r.authorUrn);
+    }
     return identity((await resolveAuthorIdentity(accounts[0],decryptAccessToken(r))).authorUrn===r.authorUrn);
   }catch{return report("Provider verification unavailable")}
  }));

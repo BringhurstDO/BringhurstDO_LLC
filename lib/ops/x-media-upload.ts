@@ -200,5 +200,6 @@ export async function uploadXMediaChunked(
     }
   }
 
+  if(processing&&processing.state!=="succeeded")throw new Error("X media processing did not finish successfully.");
   return mediaId;
 }

@@ -34,6 +34,7 @@ function nowId() {
 export type XDraftPublishInput = {
   accountId: string;
   assetLocation?: string;
+  studioMediaHash?: string;
   body: string;
   contentPackageId: string;
   imageUrl?: string;
@@ -219,11 +220,19 @@ export async function publishXDraft(
     title: input.title,
   });
 
+  if(input.studioMediaHash&&(!image.ok||image.imageUrl!==input.assetLocation)){
+    return {ok:false,error:{code:"media_missing",message:"Approved Studio asset unavailable."}};
+  }
   try {
     let mediaIds: string[] | undefined;
 
     if (image.ok) {
       const fetched = await fetchPublicMediaBytes(image.imageUrl);
+      if(input.studioMediaHash){
+        const {createHash}=await import("node:crypto");
+        if(createHash("sha256").update(fetched.bytes).digest("hex")!==input.studioMediaHash)
+          throw Error("Studio media changed before X upload");
+      }
       const prepared = await prepareXMediaForUpload(fetched);
       const mediaId = await uploadXMedia({
         accessToken: ready.value.accessToken,

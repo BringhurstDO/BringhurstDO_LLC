@@ -1,5 +1,6 @@
 import "server-only";
 import {db,checksum} from "./hosted-store";
+import {xSinglePostLimit} from "./draft-template";
 import {previewBatch} from "./studio-held-store";
 import {checkDestinations} from "./studio-target-check";
 import {opsDashboardData} from "./mock-data";
@@ -20,7 +21,7 @@ export async function calendar():Promise<Delivery[]>{
  return rows.map(r=>({item:r.item,state:r.state,url:r.url}));
 }
 export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promise<Offer[]>{
- const [batch,status,history,rows]=await Promise.all([previewBatch(digest),checkDestinations(),dispatch?Promise.resolve([] as Delivery[]):calendar(),db().query(`
+ const [batch,status,history,rows]=await Promise.all([previewBatch(digest),checkDestinations(dispatch&&slots.some(s=>s.draft.endsWith("--x"))),dispatch?Promise.resolve([] as Delivery[]):calendar(),db().query(`
    select distinct on (r.draft) r.draft,r.version,a->>'mime' as mime,a->>'bytes' as size
    from themela_drafts.review r join themela_drafts.packages p using(digest)
    cross join lateral jsonb_array_elements(p.manifest->'drafts') d
@@ -44,13 +45,15 @@ export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promi
      accountIssue?accountIssue:occupied?"Time already reserved":
      Number(row.size)>maxUploadBytesForContentType(row.mime)?"Media too large":
      sanitizePublishableBody(i.body)!==i.body?"Review caption formatting":
-     i.intent==="x"&&(i.body.length>280||row.mime==="video/mp4")?"Adapt for X":"");
+     i.intent==="x"&&i.body.length>xSinglePostLimit?"Shorten the X caption to "+xSinglePostLimit+" characters":"");
    const data={...i,...(check&&"label" in check&&typeof check.label==="string"&&check.label?{account:check.label}:{}),digest,block,packageId:batch.id,version:Number(row?.version),target:target?.id??"",binding:check?.binding??""};
    return {...data,accountIssue,token:checksum(Buffer.from(JSON.stringify([data,related.length])))};
  });
 }
 export async function schedule(digest:string,tokens:string[],slots:Slot[]=[]){
  const selected=sameSelection(await offers(digest,false,slots),tokens);
+ const x=selected.find(i=>i.intent==="x");
+ if(x&&(await checkDestinations(true)).find(c=>c.intent==="x")?.binding!==x.binding)throw Error("Check X account");
  const sql=db();
  const results=await sql.transaction([
    sql.query("select pg_advisory_xact_lock(hashtext('themela-draft-intake'))"),
