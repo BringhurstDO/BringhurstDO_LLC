@@ -4,7 +4,7 @@ This login is for LinkedIn Community Management API review. It is not a second o
 
 ## What the reviewer can do
 
-- Sign in at `/ops/accounts#linkedin`.
+- Sign in at `/ops/login`. Unauthenticated `/ops/accounts` redirects there so a cancelled browser prompt is not a blank page.
 - Connect BringhurstDO Manager and select a Company Page they administer.
 - Run the read-only connectivity check.
 - Read the sample public caption on the Accounts page.
@@ -26,6 +26,6 @@ Keep `OPS_LINKEDIN_MANAGER_PUBLISH_ENABLED=false` until LinkedIn grants Standard
 
 ## Form text
 
-Product: `https://www.bringhurstdo.com/ops/accounts#linkedin`
+Product: `https://www.bringhurstdo.com/ops/login?next=/ops/accounts`
 
 Send the username and password through the LinkedIn form only. Rotate the password after review.

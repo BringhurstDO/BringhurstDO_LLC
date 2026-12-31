@@ -38,7 +38,7 @@ const loggedOutHtml = `<!doctype html>
         console. If a sign-in prompt appeared, press Cancel or Escape to stay
         logged out.
       </p>
-      <p><a href="/ops">Sign back in to BringhurstDO Ops</a></p>
+      <p><a href="/ops/login">Sign back in to BringhurstDO Ops</a></p>
     </main>
   </body>
 </html>`;

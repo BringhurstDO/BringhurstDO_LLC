@@ -49,6 +49,6 @@ The questionnaire requires both a recording link and a product link with test lo
 
 Reviewer preview, after the env vars in [ops-linkedin-reviewer.md](ops-linkedin-reviewer.md) are set:
 
-- Product: `https://www.bringhurstdo.com/ops/accounts#linkedin`
+- Product: `https://www.bringhurstdo.com/ops/login?next=/ops/accounts`
 - Username: `linkedin-reviewer`
 - Password: the value generated for `OPS_REVIEWER_PASSWORD_SHA256`, never stored in git.

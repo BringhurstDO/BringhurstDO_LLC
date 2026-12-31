@@ -19,7 +19,7 @@ export function isOpsAuthRole(value:string):value is OpsAuthRole{
   return value==="operator"||value==="reviewer";
 }
 
-const reviewerPages=new Set(["/ops/accounts","/ops/logout"]);
+const reviewerPages=new Set(["/ops/accounts","/ops/logout","/ops/login"]);
 const reviewerApis=[
   "/ops/api/social/linkedin/status",
   "/ops/api/social/linkedin/connect",

@@ -9,8 +9,12 @@ import {
   verifyOpsAuthSession,
 } from "@/lib/ops/ops-auth-session";
 import {
+  authenticateOpsCredentials,
+  getBasicAuthCredentials,
+} from "@/lib/ops/ops-credentials";
+import { OPS_LOGIN_PATH, safeOpsNextPath } from "@/lib/ops/ops-login";
+import {
   OPS_ROLE_HEADER,
-  reviewerCredentials,
   reviewerPathAllowed,
   type OpsAuthRole,
 } from "@/lib/ops/ops-reviewer";
@@ -46,7 +50,31 @@ function resolveCanonicalOpsOrigin() {
   return null;
 }
 
+function wantsHtmlDocument(request: NextRequest) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return false;
+  }
+  if (request.nextUrl.pathname.startsWith("/ops/api/")) {
+    return false;
+  }
+  const accept = request.headers.get("accept") ?? "";
+  return accept.includes("text/html");
+}
+
 function unauthorized(request?: NextRequest) {
+  if (request && wantsHtmlDocument(request)) {
+    const login = request.nextUrl.clone();
+    login.pathname = OPS_LOGIN_PATH;
+    login.search = "";
+    login.hash = "";
+    const next = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+    const safeNext = safeOpsNextPath(next);
+    if (safeNext) {
+      login.searchParams.set("next", safeNext.split("#")[0] ?? safeNext);
+    }
+    return NextResponse.redirect(login);
+  }
+
   return new NextResponse(null, {
     status: 401,
     headers: {
@@ -58,54 +86,6 @@ function unauthorized(request?: NextRequest) {
         : {}),
     },
   });
-}
-
-function getBasicAuthCredentials(request: NextRequest) {
-  const authorization = request.headers.get("authorization");
-
-  if (!authorization?.startsWith("Basic ")) {
-    return null;
-  }
-
-  try {
-    const decoded = atob(authorization.slice("Basic ".length));
-    const separatorIndex = decoded.indexOf(":");
-
-    if (separatorIndex < 0) {
-      return null;
-    }
-
-    return {
-      username: decoded.slice(0, separatorIndex),
-      password: decoded.slice(separatorIndex + 1),
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function sha256Hex(value: string) {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value),
-  );
-
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function constantTimeEqual(left: string, right: string) {
-  const leftBytes = new TextEncoder().encode(left);
-  const rightBytes = new TextEncoder().encode(right);
-  const maxLength = Math.max(leftBytes.length, rightBytes.length);
-  let diff = leftBytes.length ^ rightBytes.length;
-
-  for (let index = 0; index < maxLength; index += 1) {
-    diff |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
-  }
-
-  return diff === 0;
 }
 
 async function attachSessionCookie(
@@ -191,7 +171,7 @@ export async function middleware(request: NextRequest) {
     });
   }
 
-  if (OAUTH_CALLBACK_PATHS.has(pathname)) {
+  if (OAUTH_CALLBACK_PATHS.has(pathname) || pathname === OPS_LOGIN_PATH) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -208,32 +188,20 @@ export async function middleware(request: NextRequest) {
 
   const sessionValue = request.cookies.get(opsAuthSessionCookieName())?.value;
   const session = await verifyOpsAuthSession(sessionValue);
-  const credentials = getBasicAuthCredentials(request);
+  if (session.ok) {
+    return restrictReviewer(
+      request,
+      nextAuthorizedResponse(request, session.role),
+      session.role,
+    );
+  }
 
+  const credentials = getBasicAuthCredentials(request.headers.get("authorization"));
   if (credentials) {
-    const suppliedPasswordHash = await sha256Hex(credentials.password);
-    const operatorUsername = constantTimeEqual(
-      credentials.username.trim(),
-      configuredUsername,
+    const role = await authenticateOpsCredentials(
+      credentials.username,
+      credentials.password,
     );
-    const operatorPassword = constantTimeEqual(
-      suppliedPasswordHash,
-      configuredPasswordHash,
-    );
-    const reviewer = reviewerCredentials();
-    const reviewerUsername =
-      !!reviewer &&
-      credentials.username.trim() !== configuredUsername &&
-      constantTimeEqual(credentials.username.trim(), reviewer.username);
-    const reviewerPassword =
-      !!reviewer && constantTimeEqual(suppliedPasswordHash, reviewer.passwordHash);
-
-    let role: OpsAuthRole | null = null;
-    if (operatorUsername && operatorPassword) {
-      role = "operator";
-    } else if (reviewerUsername && reviewerPassword) {
-      role = "reviewer";
-    }
     if (!role) {
       return unauthorized(request);
     }
@@ -242,14 +210,6 @@ export async function middleware(request: NextRequest) {
       request,
       await attachSessionCookie(request, nextAuthorizedResponse(request, role), role),
       role,
-    );
-  }
-
-  if (session.ok) {
-    return restrictReviewer(
-      request,
-      nextAuthorizedResponse(request, session.role),
-      session.role,
     );
   }
 
