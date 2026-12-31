@@ -124,12 +124,12 @@ export function resolvePublishImageUrl(input: {
   };
 }
 
-export async function fetchPublicMediaBytes(mediaUrl: string): Promise<{
+export async function fetchPublicMediaBytes(mediaUrl: string, options?: {redirect:"error"}): Promise<{
   bytes: Uint8Array;
   contentType: string;
   kind: OpsPublishMediaKind;
 }> {
-  const response = await fetch(mediaUrl, { cache: "no-store" });
+  const response = await fetch(mediaUrl, { cache: "no-store", ...options });
 
   if (!response.ok) {
     throw new Error(`Could not fetch publish media (${response.status}).`);

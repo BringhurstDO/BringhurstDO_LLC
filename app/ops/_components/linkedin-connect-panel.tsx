@@ -43,11 +43,41 @@ function AccountRow({
   account,
   busy,
   onDisconnect,
+  onRefresh,
 }: {
   account: SocialConnectionPublicStatus;
   busy: boolean;
   onDisconnect: (accountId: string) => void;
+  onRefresh: () => void;
 }) {
+  const [pages,setPages]=useState<{urn:string;name:string;vanityName:string;role:string}[]>([]);
+  const [selected,setSelected]=useState("");
+  const [notice,setNotice]=useState("");
+  const [working,setWorking]=useState(false);
+  const [attempts,setAttempts]=useState<{attemptId:string;draftId:string;state:string;postId:string|null}[]>([]);
+  async function checkReceipt(attemptId?:string){
+    setWorking(true);setNotice("");
+    try{
+      const res=await opsFetch("/ops/api/social/linkedin/manager",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accountId:account.accountId,action:attemptId?"reconcile":"attempts",attemptId})});
+      if(!res.ok)throw Error("Attempt verification unavailable.");
+      const data=await res.json();
+      if(attemptId)setNotice(data.receipt.message??`Provider state: ${data.receipt.state} · ${data.receipt.url}`);
+      else {setAttempts(data.attempts);if(!data.attempts.length)setNotice("No Company Page attempts recorded.");}
+    }catch{setNotice("Attempt verification unavailable. Do not retry uncertain publications.");}finally{setWorking(false);}
+  }
+  async function manage(action:"discover"|"select"|"test"){
+    if(action==="select"&&!window.confirm(`Associate ${pages.find(p=>p.urn===selected)?.name} (${selected}) with ${account.configuredLabel}? Verify that the Page belongs to this brand.`))return;
+    setWorking(true);setNotice("");
+    try{
+      const res=await opsFetch("/ops/api/social/linkedin/manager",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({accountId:account.accountId,action,urn:selected,confirm:action==="select"})});
+      const data=await res.json();
+      if(!res.ok)throw Error(data.error||"Verification failed.");
+      if(action==="discover"){setPages(data.pages);setSelected("");setNotice(data.pages.length?"Choose the exact Company Page.":"No eligible Company Pages were returned.");}
+      else {setNotice(`Verified ${data.page.name} · ${data.page.urn} · ${data.page.role}. No post was published.`);if(action==="select"){setPages([]);onRefresh();}}
+    }catch(error){setNotice(error instanceof Error?error.message:"Page verification failed.");}
+    finally{setWorking(false);}
+  }
   const connected = account.connected;
   const expired = account.expired;
   const tone = connected ? "good" : expired ? "watch" : "neutral";
@@ -97,6 +127,30 @@ function AccountRow({
         </dl>
       ) : null}
 
+      {account.manager && <div className="mt-3 space-y-2 text-xs">
+        <p>BringhurstDO Manager · {account.publishingEnabled?"Production publishing enabled":"Development/test access — publishing locked"}</p>
+        {account.organizationUrn && <p>Verified Page: <strong>{account.accountLabel}</strong> · <span className="font-mono">{account.organizationUrn}</span></p>}
+        {account.connectionIssue && <p className="text-amber-800">{account.connectionIssue}</p>}
+        {account.missingScopes?.length ? <p className="text-amber-800">Missing permissions: {account.missingScopes.join(", ")}</p>:null}
+        {account.expiresSoon && <p className="text-amber-800">Authorization expires within 14 days. Reauthorize before scheduling.</p>}
+        {account.pendingSelection&&<button disabled={working} className="rounded border px-3 py-2" onClick={()=>void manage("discover")}>Discover eligible Pages</button>}
+        {!!pages.length&&<div className="flex flex-col gap-2">
+          <label>Choose Page for {account.configuredLabel}
+            <select className="block w-full rounded border bg-white p-2" value={selected} onChange={e=>setSelected(e.target.value)}>
+              <option value="">Select a Page</option>
+              {pages.map(p=><option key={p.urn} value={p.urn}>{p.name} ({p.vanityName||p.urn}) · {p.role}</option>)}
+            </select>
+          </label>
+          <button className="rounded border bg-white px-3 py-2" disabled={!selected||working} onClick={()=>void manage("select")}>Verify and associate selected Page</button>
+        </div>}
+        {connected&&<button disabled={working} className="rounded border px-3 py-2" onClick={()=>void manage("test")}>Test connectivity (read only)</button>}
+        <button disabled={working} className="rounded border px-3 py-2" onClick={()=>void checkReceipt()}>View publication attempts</button>
+        {attempts.map(a=><div key={a.attemptId} className="flex flex-wrap items-center gap-2"><span>{a.draftId} · {a.state==="sending"?"Sending / check provider":a.state}</span>
+          <button disabled={working} className="rounded border px-2 py-1" onClick={()=>void checkReceipt(a.attemptId)}>Check receipt</button>
+          {a.postId&&<a className="underline" href={"https://www.linkedin.com/feed/update/"+encodeURIComponent(a.postId)} target="_blank" rel="noreferrer">View post</a>}
+        </div>)}
+        {notice&&<p role="status">{notice}</p>}
+      </div>}
       <div className="mt-3 flex flex-wrap gap-2">
         {/* Full-page navigation: OAuth requires a top-level redirect. */}
         <a
@@ -106,9 +160,9 @@ function AccountRow({
           className="inline-flex h-8 items-center gap-2 rounded-md bg-[#0a66c2] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#0954a0]"
         >
           <Plug className="h-3.5 w-3.5" aria-hidden />
-          {connected || expired ? "Reconnect" : "Connect"}
+          {connected || expired ? "Reauthorize" : "Connect"}
         </a>
-        {connected || expired ? (
+        {connected || expired || account.pendingSelection || account.connectionIssue ? (
           <button
             type="button"
             onClick={() => onDisconnect(account.accountId)}
@@ -211,6 +265,7 @@ export function LinkedInConnectPanel({
       }
     >
       <div className="flex flex-col gap-4">
+        {connectResult === "select-page" && <p className="rounded border border-blue-200 bg-blue-50 p-3 text-sm">Authorization received. Discover eligible Pages and explicitly associate the intended brand before scheduling.</p>}
         {connectResult === "connected" ? (
           <div className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -294,17 +349,15 @@ export function LinkedInConnectPanel({
                 account={account}
                 busy={busy}
                 onDisconnect={(id) => void handleDisconnect(id)}
+                onRefresh={()=>void loadStatus()}
               />
             ))}
           </div>
         ) : null}
 
+        {!accounts.some(a=>a.manager)&&<p className="text-xs text-amber-800">BringhurstDO Manager is not configured. Set its separate server-only OAuth configuration before connecting Company Pages.</p>}
         <p className="text-xs leading-5 text-slate-500">
-          Connect Kyle&apos;s personal profile as the primary author and each
-          brand page for amplification. Tokens are encrypted at rest and never
-          sent to the browser. Publishing and resharing happen only from approved
-          drafts after explicit operator confirmation, and require durable
-          database storage.
+          The personal profile retains its existing integration. Company Pages require a verified organization and explicit schedule authorization. Tokens remain server-side; company resharing is not enabled.
         </p>
       </div>
     </OpsPanel>

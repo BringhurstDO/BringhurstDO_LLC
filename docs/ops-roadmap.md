@@ -165,3 +165,12 @@ Full detail: `docs/ops-security-boundaries.md`.
 | 2026-06-15 | Consolidate `/ops/content` to three workflow entry points; simplify `/ops` overview |
 | 2026-06-15 | Red/amber/green data-status highlighting across Ops pages |
 | 2026-06-15 | Phase 9 scaffold: X + Meta config, status APIs, accounts panels |
+
+### Company Page extension (local implementation; production locked)
+
+See [BringhurstDO Manager](ops-linkedin-company-manager.md). The new Company
+Page OAuth/discovery, exact-account authorization, media publishing path and
+attempt ledger are implemented locally behind explicit gates. Development Tier
+is confirmed by the operator; live production requires Standard Tier, a
+verified connection, a reviewed migration and deployment decision. No
+publication, scheduling, deployment or database migration was performed.

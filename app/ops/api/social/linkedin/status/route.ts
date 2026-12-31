@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { resolveLinkedInConfig } from "@/lib/ops/linkedin-config";
+import {pendingId,validateManagerRecord,missingManagerScopes,managerBinding} from "@/lib/ops/linkedin-manager";
+import {configForLinkedInAccount, managerPublishingEnabled, resolveLinkedInConfig } from "@/lib/ops/linkedin-config";
 import {
   loadSocialConnection,
   toPublicConnectionStatus,
@@ -36,13 +37,24 @@ export async function GET() {
     const accounts = await Promise.all(
       config.config.accounts.map(async (account) => {
         const record = await loadSocialConnection("LinkedIn", account.accountId);
-        return toPublicConnectionStatus(
+        const base=toPublicConnectionStatus(
           "LinkedIn",
           account,
           true,
           null,
           record,
         );
+        if(account.oauthApp!=="manager")return base;
+        const pending=await loadSocialConnection("LinkedIn",pendingId(account.accountId));
+        let connectionIssue:string|undefined;
+        if(record)try{validateManagerRecord(configForLinkedInAccount(config.config,account),account,record);}catch{connectionIssue="Reconnect and verify Page identity and permissions.";}
+        return {...base,manager:true,connected:base.connected&&!connectionIssue,
+          organizationUrn:record?.linkedinAppFingerprint?record.authorUrn:undefined,
+          organizationBinding:record?.linkedinAppFingerprint&&!connectionIssue?managerBinding(record):undefined,
+          pendingSelection:!!pending&&Date.now()-Date.parse(pending.connectedAt)<600000,
+          missingScopes:record?missingManagerScopes(record.scopes,account):[],
+          expiresSoon:!!record&&Date.parse(record.expiresAt)-Date.now()<14*86400000,
+          publishingEnabled:managerPublishingEnabled(),connectionIssue};
       }),
     );
 
@@ -54,9 +66,8 @@ export async function GET() {
       platform: "LinkedIn",
     };
     return jsonNoStore(response);
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to load LinkedIn status.";
+  } catch {
+    const message = "Failed to load LinkedIn status.";
     const response: SocialConnectionsStatusResponse = {
       accounts: [],
       configured: true,

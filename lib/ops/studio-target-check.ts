@@ -1,6 +1,7 @@
 import {createHash} from "node:crypto";
 import "server-only";
 import {loadSocialConnection,decryptAccessToken} from "./social-connections-db";
+import {verifyManagerConnection} from "./linkedin-manager";
 import {resolveLinkedInConfig} from "./linkedin-config";
 import {resolveAuthorUrn} from "./linkedin-client";
 import {META_GRAPH_URL} from "./meta-client";
@@ -58,7 +59,12 @@ export async function checkDestinations(renewX=false){
       const c=resolveLinkedInConfig();
       const accounts=c.ok?c.config.accounts.filter(a=>a.accountId===id):[];
       if(accounts.length!==1)return report("Configuration unavailable");
-      if(intent==="brand-linkedin"&&r.authorType==="organization"&&accounts[0].authorType==="organization"&&accounts[0].organizationUrn===r.authorUrn)return identity(true);
+      if(intent==="brand-linkedin"&&accounts[0].oauthApp==="manager"&&c.ok){
+        let verified;
+        try{verified=await verifyManagerConnection(c.config,accounts[0]);}catch(error){return report(error instanceof Error?error.message:"Company Page verification unavailable");}
+        if(verified.page.role!=="ADMINISTRATOR")return report("Studio media requires approved Company Page administrator permissions.");
+        return {intent,status:"Verified Company Page and organic publishing role",binding:verified.binding,label:verified.page.name};
+      }
       if(intent==="brand-linkedin")return report("Check organization administrator rights · "+permission);
       if(accounts[0].authorType!=="member"||r.authorType!=="member")return report("Personal profile mismatch");
       return identity((await resolveAuthorUrn(accounts[0],decryptAccessToken(r))).authorUrn===r.authorUrn);

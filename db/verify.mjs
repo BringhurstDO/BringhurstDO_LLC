@@ -27,6 +27,10 @@ const expectedTables = [
   "ops_published_posts",
   "ops_source_updates",
   "ops_ai_runs",
+  "ops_social_connections",
+  "ops_social_publish_log",
+  "ops_linkedin_manager_attempts",
+  "ops_linkedin_manager_schedule",
 ];
 
 function loadDatabaseUrl() {

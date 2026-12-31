@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 
 import { CalendarPostPerformance } from "@/app/ops/_components/social-performance-panel";
+import {linkedInScheduleSnapshot} from "@/lib/ops/linkedin-schedule-snapshot";
+import {LinkedInCompanyMedia} from "./linkedin-company-media";
 import { IgMediaAttachPanel } from "@/app/ops/_components/ig-media-attach-panel";
 import { StatusPill } from "@/app/ops/_components/ops-ui";
 import { opsFetch, readOpsJson } from "@/app/ops/_components/ops-fetch";
@@ -505,7 +507,7 @@ export function PublishCalendarPanel({
     return null;
   }
 
-  function approveDraft(row: PublishCalendarRow) {
+  async function approveDraft(row: PublishCalendarRow) {
     const target = publicationTargets.find(
       (item) => item.id === row.publicationTargetId,
     );
@@ -518,6 +520,29 @@ export function PublishCalendarPanel({
     if (!canAutopublish || !autopublishStatus?.enabled || !row.suggestedScheduledFor ||
         row.postStatus==="posted" || autopublishDraftMissedWindow({...row,autopublishEnabled:true,draftStatus:"approved"})) {
       setIssues(["Scheduling unavailable. Check the destination, scheduler and future time. No approval was saved."]);
+      return;
+    }
+    if(target && socialAccountStatusForTarget(target)?.manager){
+      if(!socialAccountStatusForTarget(target)?.publishingEnabled){
+        setIssues(["Company publishing requires Standard Tier and explicit enablement."]);
+        return;
+      }
+      const managerAccount=socialAccountStatusForTarget(target);
+      if(!managerAccount?.organizationBinding||!managerAccount.organizationUrn){setIssues(["Verify Company Page identity first."]);return;}
+      if(!window.confirm(`Authorize the exact saved caption, media and schedule for ${managerAccount.accountLabel} (${managerAccount.organizationUrn})?`))return;
+      const now=new Date().toISOString();
+      const next=records.map(record=>record.contentPackage.id!==row.contentPackageId?record:{
+        ...record,contentPackage:{...record.contentPackage,updatedAt:now},
+        platformDrafts:record.platformDrafts.map(d=>d.id!==row.draftId?d:{...d,status:"approved" as const,autopublishEnabled:true,updatedAt:now})
+      });
+      const reviewed=next.find(r=>r.contentPackage.id===row.contentPackageId)?.platformDrafts.find(d=>d.id===row.draftId);
+      if(!reviewed||!await persistRecords(next))return;
+      try{
+        const response=await opsFetch("/ops/api/social/linkedin/authorize",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({contentPackageId:row.contentPackageId,platformDraftId:row.draftId,accountId:target.accountId,confirmSchedule:true,expectedSnapshot:linkedInScheduleSnapshot(reviewed),expectedBinding:managerAccount.organizationBinding})});
+        if(!response.ok)throw Error();
+        setMessage("Company Page schedule authorized for the exact reviewed draft.");
+      }catch{setIssues(["Company Page schedule authorization failed; no publication is authorized. Recheck Page and media, then approve and schedule again."]);}
       return;
     }
     updateRecord(row.contentPackageId, (record) => ({
@@ -1197,6 +1222,8 @@ export function PublishCalendarPanel({
               ...draft,
               media: {
                 ...draft.media,
+                linkedinAttachments:undefined,
+                linkedinAltText:undefined,
                 assetLocation: assetLocation.trim() || undefined,
                 mediaSummary: assetLocation.trim()
                   ? "Approved social media attached."
@@ -1241,7 +1268,7 @@ export function PublishCalendarPanel({
       row.platform === "LinkedIn" &&
       row.draftStatus === "approved" &&
       !isPosted &&
-      accountStatus?.connected;
+      accountStatus?.connected && !accountStatus.manager;
     const xStatusForRow = xAccountStatus(accountId);
     const canPublishX =
       row.platform === "X" &&
@@ -1518,6 +1545,10 @@ export function PublishCalendarPanel({
             ) : (
               <CalendarDraftBody body={row.body} platform={row.platform} />
             )}
+            {accountStatus?.manager && <p className="mt-2 text-xs text-amber-800">
+              {accountStatus.publishingEnabled?"Company Pages require “Approve and schedule” after any caption, media, destination or time change.":"Company publishing is locked until Standard Tier and explicit enablement."}
+              {" "}Review the exact ordered assets or PDF in Company Page post media before scheduling.
+            </p>}
             {row.scheduleWarnings.length > 0 ? (
               <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
                 {row.scheduleWarnings.map((warning) => (
@@ -1525,7 +1556,10 @@ export function PublishCalendarPanel({
                 ))}
               </div>
             ) : null}
-            {platformSupportsSocialImage(row.platform) && draft ? (
+            {accountStatus?.manager && draft && <LinkedInCompanyMedia key={draft.id+draft.updatedAt} media={draft.media}
+              onSave={media=>updateRecord(row.contentPackageId,record=>({...record,contentPackage:{...record.contentPackage,updatedAt:new Date().toISOString()},
+                platformDrafts:record.platformDrafts.map(d=>d.id!==draft.id?d:{...d,media,status:"needs review" as const,autopublishEnabled:false,updatedAt:new Date().toISOString()})}))}/>}
+            {platformSupportsSocialImage(row.platform) && draft && !draft.media.linkedinAttachments ? (
               <div className="mt-3">
                 <IgMediaAttachPanel
                   assetLocation={draft.media.assetLocation ?? ""}
@@ -1552,7 +1586,7 @@ export function PublishCalendarPanel({
             {isEditing ? "Editing" : "Edit"}
           </button>
 
-          {!isPosted && (row.draftStatus !== "approved" || !row.autopublishEnabled) ? (
+          {!isPosted && (row.draftStatus !== "approved" || !row.autopublishEnabled || accountStatus?.manager) ? (
             <button
               type="button"
               onClick={() => approveDraft(row)}

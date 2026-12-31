@@ -9,6 +9,7 @@ export function resolveOpsPublicOrigin(fallbackOrigin?: string) {
     process.env.LINKEDIN_REDIRECT_URI,
     process.env.META_REDIRECT_URI,
     process.env.OPS_PUBLIC_ORIGIN,
+    process.env.LINKEDIN_MANAGER_REDIRECT_URI,
   ]) {
     const value = raw?.trim();
     if (!value) {

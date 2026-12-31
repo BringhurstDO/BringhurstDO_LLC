@@ -37,7 +37,7 @@ async function dispatch(i:Offer){
     attempted=true;
     const result=i.intent==="x"?await publishXDraft({...input,studioMediaHash:i.mediaHash,imageUrl:uploaded.assetLocation,requiredHashtags:[],socialMentions:[]}):
       i.intent==="instagram"||i.intent==="facebook"?await publishMetaDraft({...input,requiredHashtags:[],socialMentions:[],platform:i.intent==="instagram"?"Instagram":"Facebook"}):
-      await publishLinkedInDraft({...input,requiredHashtags:[],socialMentions:[]});
+      await publishLinkedInDraft({...input,studioDeliveryToken:i.token,companyMedia:i.intent==="brand-linkedin"?{bytes,contentType:blob.type,altText:i.alt}:undefined,requiredHashtags:[],socialMentions:[]});
     if(!result.ok)throw Error();
     await sql.query("update themela_drafts.delivery set state='Published',updated=now(),url=$2 where token=$1",[i.token,result.result.postUrl]);
   }catch{

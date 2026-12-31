@@ -49,6 +49,8 @@ export type StoredTokenInput = {
   scopes: string[];
   expiresAt: string;
   refreshTokenExpiresAt: string | null;
+  linkedinAppFingerprint?: string;
+  linkedinAuthorizationId?: string;
 };
 
 export async function saveSocialConnection(input: StoredTokenInput) {
@@ -59,6 +61,8 @@ export async function saveSocialConnection(input: StoredTokenInput) {
   const now = new Date().toISOString();
   const id = connectionId(input.platform, input.accountId);
   const record: SocialConnectionRecord = {
+    linkedinAppFingerprint: input.linkedinAppFingerprint,
+    linkedinAuthorizationId: input.linkedinAuthorizationId,
     accessTokenCipher: encryptSocialToken(input.accessToken),
     accountId: input.accountId,
     accountLabel: input.accountLabel,
@@ -80,7 +84,7 @@ export async function saveSocialConnection(input: StoredTokenInput) {
 
   const sql = queryClient();
 
-  await sql.query(
+  const saved = await sql.query(
     `insert into ops_social_connections
       (id, platform, account_id, author_type, author_urn, created_at, updated_at, schema_version, source_boundary, data)
      values ($1, $2, $3, $4, $5, $6, $6, 1, $7, $8::jsonb)
@@ -92,7 +96,11 @@ export async function saveSocialConnection(input: StoredTokenInput) {
       updated_at = excluded.updated_at,
       schema_version = excluded.schema_version,
       source_boundary = excluded.source_boundary,
-      data = excluded.data`,
+      data = excluded.data
+     where not (excluded.data ? 'linkedinAppFingerprint' and ops_social_connections.data ? 'linkedinAppFingerprint'
+       and excluded.author_urn like 'urn:li:organization:%'
+       and ops_social_connections.author_urn <> excluded.author_urn)
+     returning id`,
     [
       record.id,
       record.platform,
@@ -105,6 +113,7 @@ export async function saveSocialConnection(input: StoredTokenInput) {
     ],
   );
 
+  if(!saved.length)throw Error("Company Page mapping changed. Reconnect and verify.");
   return record;
 }
 

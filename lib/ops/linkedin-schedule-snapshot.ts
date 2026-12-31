@@ -1,0 +1,15 @@
+import type {PlatformDraft} from "./types";
+/** Compare the exact reviewed client draft with the persisted JSONB draft.
+ * Sorting object keys makes it independent of Postgres JSONB key order.
+ */
+function canonical(value:unknown):unknown{
+  if(Array.isArray(value))return value.map(canonical);
+  if(value&&typeof value==="object"){
+    const record=value as Record<string,unknown>;
+    return Object.fromEntries(Object.keys(record).sort().filter(key=>record[key]!==undefined).map(key=>[key,canonical(record[key])]));
+  }
+  return value;
+}
+export function linkedInScheduleSnapshot(draft:PlatformDraft){
+  return JSON.stringify(canonical(draft));
+}

@@ -100,6 +100,8 @@ export async function POST(request: NextRequest) {
     return jsonNoStore({ error: `Unknown LinkedIn account: ${accountId}` }, 400);
   }
 
+  if(account.authorType==="organization")return jsonNoStore({error:"Company resharing requires a future scheduled authorization workflow. Use a reviewed independent draft."},409);
+
   const commentary = commentaryRaw
     ? sanitizePublishableBody(commentaryRaw)
     : "";

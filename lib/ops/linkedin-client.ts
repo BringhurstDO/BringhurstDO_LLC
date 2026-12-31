@@ -47,6 +47,8 @@ export function buildAuthorizationUrl(
 async function requestToken(body: URLSearchParams): Promise<LinkedInTokenResult> {
   const response = await fetch(LINKEDIN_TOKEN_URL, {
     method: "POST",
+    redirect:"error",
+    signal:AbortSignal.timeout(15000),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: body.toString(),
   });
@@ -55,7 +57,7 @@ async function requestToken(body: URLSearchParams): Promise<LinkedInTokenResult>
 
   if (!response.ok) {
     throw new Error(
-      `LinkedIn token request failed (${response.status}): ${text.slice(0, 300)}`,
+      `LinkedIn token request failed (${response.status})`,
     );
   }
 
@@ -67,6 +69,7 @@ async function requestToken(body: URLSearchParams): Promise<LinkedInTokenResult>
     scope?: string;
   };
 
+  if(typeof json.access_token!=="string"||!json.access_token||!json.expires_in||json.expires_in<=0)throw Error("Invalid LinkedIn token response.");
   return {
     accessToken: json.access_token,
     expiresAt: expiresAtFromSeconds(json.expires_in),
@@ -131,7 +134,7 @@ export async function resolveAuthorUrn(
 
   if (!response.ok) {
     throw new Error(
-      `LinkedIn userinfo request failed (${response.status}): ${text.slice(0, 200)}`,
+      `LinkedIn userinfo request failed (${response.status})`,
     );
   }
 
@@ -159,6 +162,9 @@ export type PublishLinkedInPostInput = {
   commentary: string;
   imageUrn?: string;
   mediaUrn?: string;
+  altText?: string;
+  images?: {id:string;altText?:string}[];
+  documentTitle?: string;
 };
 
 export type PublishLinkedInPostResult = {
@@ -181,12 +187,14 @@ async function sendLinkedInPost(
       "LinkedIn-Version": config.apiVersion,
     },
     body: JSON.stringify(body),
+    redirect:"error",
+    signal:AbortSignal.timeout(20000),
   });
 
-  const text = await response.text();
+  await response.text();
 
   if (!response.ok) {
-    throw new Error(`${failureLabel} (${response.status}): ${text.slice(0, 400)}`);
+    throw new Error(`${failureLabel} (${response.status})`);
   }
 
   const platformPostId =
@@ -194,7 +202,7 @@ async function sendLinkedInPost(
     response.headers.get("x-linkedin-id") ||
     "";
 
-  if (!platformPostId) {
+  if (!/^urn:li:(share|ugcPost):[0-9]+$/.test(platformPostId)) {
     throw new Error(
       `${failureLabel}: succeeded but no post id was returned in the response headers.`,
     );
@@ -232,7 +240,7 @@ export async function uploadLinkedInImage(input: {
 
   if (!initResponse.ok) {
     throw new Error(
-      `LinkedIn image initialize failed (${initResponse.status}): ${initText.slice(0, 400)}`,
+      `LinkedIn image initialize failed (${initResponse.status})`,
     );
   }
 
@@ -246,21 +254,25 @@ export async function uploadLinkedInImage(input: {
     throw new Error("LinkedIn image initialize did not return uploadUrl and image URN.");
   }
 
+  assertLinkedInUploadUrl(uploadUrl);
   const uploadResponse = await fetch(uploadUrl, {
+    redirect:"error",
     body: Buffer.from(input.bytes),
     headers: {
       "Content-Type": input.contentType,
+      ...(input.authorUrn.startsWith("urn:li:organization:")?{Authorization:"Bearer "+input.accessToken}:{}),
     },
     method: "PUT",
   });
 
   if (!uploadResponse.ok) {
-    const uploadText = await uploadResponse.text();
+    await uploadResponse.text();
     throw new Error(
-      `LinkedIn image upload failed (${uploadResponse.status}): ${uploadText.slice(0, 400)}`,
+      `LinkedIn image upload failed (${uploadResponse.status})`,
     );
   }
 
+  if(input.authorUrn.startsWith("urn:li:organization:"))await awaitMediaAvailable(input.config,input.accessToken,LINKEDIN_IMAGES_URL,imageUrn);
   return imageUrn;
 }
 
@@ -301,7 +313,7 @@ export async function uploadLinkedInVideo(input: {
 
   if (!initResponse.ok) {
     throw new Error(
-      `LinkedIn video initialize failed (${initResponse.status}): ${initText.slice(0, 400)}`,
+      `LinkedIn video initialize failed (${initResponse.status})`,
     );
   }
 
@@ -329,6 +341,7 @@ export async function uploadLinkedInVideo(input: {
 
   const uploadedPartIds: string[] = [];
 
+  let nextByte=0;
   for (const instruction of instructions) {
     const uploadUrl = instruction.uploadUrl?.trim();
     const firstByte = instruction.firstByte ?? 0;
@@ -338,8 +351,12 @@ export async function uploadLinkedInVideo(input: {
       throw new Error("LinkedIn video upload instruction was missing uploadUrl.");
     }
 
+    assertLinkedInUploadUrl(uploadUrl);
+    if(firstByte!==nextByte||lastByte<firstByte||lastByte>=input.bytes.byteLength)throw Error("Invalid LinkedIn upload range.");
+    nextByte=lastByte+1;
     const chunk = input.bytes.slice(firstByte, lastByte + 1);
     const uploadResponse = await fetch(uploadUrl, {
+      redirect:"error",
       body: Buffer.from(chunk),
       headers: {
         "Content-Type": input.contentType || "application/octet-stream",
@@ -348,9 +365,9 @@ export async function uploadLinkedInVideo(input: {
     });
 
     if (!uploadResponse.ok) {
-      const uploadText = await uploadResponse.text();
+      await uploadResponse.text();
       throw new Error(
-        `LinkedIn video upload failed (${uploadResponse.status}): ${uploadText.slice(0, 400)}`,
+        `LinkedIn video upload failed (${uploadResponse.status})`,
       );
     }
 
@@ -358,11 +375,11 @@ export async function uploadLinkedInVideo(input: {
       uploadResponse.headers.get("etag")?.replaceAll('"', "").trim() ||
       uploadResponse.headers.get("ETag")?.replaceAll('"', "").trim();
 
-    if (etag) {
-      uploadedPartIds.push(etag);
-    }
+    if(!etag)throw Error("LinkedIn video upload did not return a part ID.");
+    uploadedPartIds.push(etag);
   }
 
+  if(nextByte!==input.bytes.byteLength)throw Error("Incomplete LinkedIn video upload range.");
   const finalizeResponse = await fetch(`${LINKEDIN_VIDEOS_URL}?action=finalizeUpload`, {
     body: JSON.stringify({
       finalizeUploadRequest: {
@@ -381,9 +398,9 @@ export async function uploadLinkedInVideo(input: {
   });
 
   if (!finalizeResponse.ok) {
-    const finalizeText = await finalizeResponse.text();
+    await finalizeResponse.text();
     throw new Error(
-      `LinkedIn video finalize failed (${finalizeResponse.status}): ${finalizeText.slice(0, 400)}`,
+      `LinkedIn video finalize failed (${finalizeResponse.status})`,
     );
   }
 
@@ -401,7 +418,7 @@ export async function uploadLinkedInVideo(input: {
 
     if (!statusResponse.ok) {
       throw new Error(
-        `LinkedIn video status failed (${statusResponse.status}): ${statusText.slice(0, 400)}`,
+        `LinkedIn video status failed (${statusResponse.status})`,
       );
     }
 
@@ -445,10 +462,16 @@ export async function publishLinkedInPost(
     isReshareDisabledByAuthor: false,
   };
 
-  if (input.mediaUrn || input.imageUrn) {
+  if(input.images){
+    if(input.mediaUrn||input.imageUrn||input.images.length<2||input.images.length>20||
+      input.images.some(i=>!/^urn:li:image:[^:]+$/.test(i.id)|| (i.altText?.length??0)>4086))throw Error("Invalid multi-image post.");
+    body.content={multiImage:{images:input.images}};
+  } else if (input.mediaUrn || input.imageUrn) {
     body.content = {
       media: {
         id: input.mediaUrn ?? input.imageUrn,
+        ...(input.documentTitle ? {title:input.documentTitle}:{}),
+        ...(input.altText && (input.mediaUrn ?? input.imageUrn)?.startsWith("urn:li:image:") ? {altText:input.altText} : {}),
       },
     };
   }
@@ -494,4 +517,37 @@ export async function reshareLinkedInPost(
     body,
     "LinkedIn reshare failed",
   );
+}
+
+function assertLinkedInUploadUrl(value:string){
+  const url=new URL(value);
+  if(url.protocol!=="https:"||url.username||url.password||
+    !(url.hostname==="linkedin.com"||url.hostname.endsWith(".linkedin.com")||url.hostname.endsWith(".licdn.com")))
+    throw Error("LinkedIn returned an invalid upload destination.");
+}
+async function awaitMediaAvailable(config:LinkedInResolvedConfig,token:string,endpoint:string,urn:string){
+  for(let n=0;n<12;n++){
+    const response=await fetch(endpoint+"/"+encodeURIComponent(urn),{headers:{Authorization:"Bearer "+token,
+      "LinkedIn-Version":config.apiVersion,"X-Restli-Protocol-Version":"2.0.0"},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error("LinkedIn media status failed ("+response.status+").");
+    const data=await response.json();
+    if(data.status==="AVAILABLE")return;
+    if(["PROCESSING_FAILED","FAILED"].includes(data.status))throw Error("LinkedIn media processing failed.");
+    await sleep(1500);
+  }
+  throw Error("LinkedIn media is not yet available; no post was sent.");
+}
+export async function uploadLinkedInDocument(input:{config:LinkedInResolvedConfig;accessToken:string;authorUrn:string;bytes:Uint8Array}){
+  const endpoint="https://api.linkedin.com/rest/documents";
+  const response=await fetch(endpoint+"?action=initializeUpload",{method:"POST",headers:{
+    Authorization:"Bearer "+input.accessToken,"Content-Type":"application/json","LinkedIn-Version":input.config.apiVersion,
+    "X-Restli-Protocol-Version":"2.0.0"},body:JSON.stringify({initializeUploadRequest:{owner:input.authorUrn}}),redirect:"error"});
+  if(!response.ok)throw Error("LinkedIn document initialization failed ("+response.status+").");
+  const data=await response.json(),urn=data.value?.document,url=data.value?.uploadUrl;
+  if(typeof urn!=="string"||!/^urn:li:document:[^:]+$/.test(urn)||typeof url!=="string")throw Error("Invalid LinkedIn document upload.");
+  assertLinkedInUploadUrl(url);
+  const upload=await fetch(url,{method:"PUT",headers:{"Content-Type":"application/pdf",Authorization:"Bearer "+input.accessToken},body:Buffer.from(input.bytes),redirect:"error"});
+  if(!upload.ok)throw Error("LinkedIn document upload failed ("+upload.status+").");
+  await awaitMediaAvailable(input.config,input.accessToken,endpoint,urn);
+  return urn;
 }

@@ -6,6 +6,7 @@ import {
   resolveAuthorUrn,
 } from "@/lib/ops/linkedin-client";
 import {
+  configForLinkedInAccount,
   findLinkedInAccount,
   resolveLinkedInConfig,
 } from "@/lib/ops/linkedin-config";
@@ -13,7 +14,10 @@ import {
   LINKEDIN_OAUTH_ACCOUNT_COOKIE,
   LINKEDIN_OAUTH_STATE_COOKIE,
   verifyOAuthState,
+  oauthBinding,
 } from "@/lib/ops/linkedin-oauth-state";
+import {opsAuthSessionCookieName,verifyOpsAuthSessionValue} from "@/lib/ops/ops-auth-session";
+import {savePendingManager} from "@/lib/ops/linkedin-manager";
 import { saveSocialConnection } from "@/lib/ops/social-connections-db";
 
 export const dynamic = "force-dynamic";
@@ -72,51 +76,21 @@ export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const cookieAccountId =
     request.cookies.get(LINKEDIN_OAUTH_ACCOUNT_COOKIE)?.value ?? "";
-  const oauthError = searchParams.get("error");
-
-  if (oauthError) {
-    const description =
-      searchParams.get("error_description") ?? "LinkedIn authorization failed.";
-    const hint = oauthTroubleshootingHint(oauthError);
-    return clearOAuthCookies(
-      NextResponse.redirect(
-        accountsRedirect(request, {
-          linkedin_error: description,
-          linkedin_error_account: cookieAccountId || "unknown",
-          linkedin_error_code: oauthError,
-          linkedin_error_hint: hint,
-        }),
-      ),
-    );
+  const account = findLinkedInAccount(status.config,cookieAccountId);
+  const code=searchParams.get("code");
+  const app=account?configForLinkedInAccount(status.config,account):null;
+  const state=searchParams.get("state");
+  const cookieState=request.cookies.get(LINKEDIN_OAUTH_STATE_COOKIE)?.value??null;
+  if(!account||!app||request.nextUrl.origin!==new URL(app.redirectUri).origin||
+      !verifyOAuthState(state,cookieState,oauthBinding(account.accountId,app.clientId,app.redirectUri))){
+    return clearOAuthCookies(NextResponse.redirect(accountsRedirect(request,{linkedin_error:"OAuth state validation failed. Reconnect."})));
   }
-
-  const code = searchParams.get("code");
-  const state = searchParams.get("state");
-  const cookieState =
-    request.cookies.get(LINKEDIN_OAUTH_STATE_COOKIE)?.value ?? null;
-
-  if (!verifyOAuthState(state, cookieState)) {
-    return clearOAuthCookies(
-      NextResponse.redirect(
-        accountsRedirect(request, {
-          linkedin_error: "OAuth state validation failed. Try connecting again.",
-        }),
-      ),
-    );
+  if(account.oauthApp==="manager"&&!await verifyOpsAuthSessionValue(request.cookies.get(opsAuthSessionCookieName())?.value)){
+    return clearOAuthCookies(NextResponse.redirect(accountsRedirect(request,{linkedin_error:"Ops session expired; sign in and reconnect."})));
   }
-
-  const account = findLinkedInAccount(status.config, cookieAccountId);
-
-  if (!account) {
-    return clearOAuthCookies(
-      NextResponse.redirect(
-        accountsRedirect(request, {
-          linkedin_error: "Connection account could not be resolved. Try again.",
-        }),
-      ),
-    );
+  if(searchParams.has("error")){
+    return clearOAuthCookies(NextResponse.redirect(accountsRedirect(request,{linkedin_error:"LinkedIn authorization was denied or unavailable.",linkedin_error_hint:oauthTroubleshootingHint("access_denied")})));
   }
-
   if (!code) {
     return clearOAuthCookies(
       NextResponse.redirect(
@@ -128,7 +102,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const token = await exchangeCodeForToken(status.config, code);
+    const token = await exchangeCodeForToken(app, code);
+    if(account.oauthApp==="manager"){
+      await savePendingManager(app,account,token);
+      return clearOAuthCookies(NextResponse.redirect(accountsRedirect(request,{linkedin:"select-page",linkedin_account:account.accountId})));
+    }
     const author = await resolveAuthorUrn(account, token.accessToken);
 
     await saveSocialConnection({
@@ -152,9 +130,9 @@ export async function GET(request: NextRequest) {
         }),
       ),
     );
-  } catch (error) {
+  } catch {
     const message =
-      error instanceof Error ? error.message : "LinkedIn connection failed.";
+      "LinkedIn connection failed. Check configuration, scopes and Page administrator rights.";
     const lower = message.toLowerCase();
     const hint =
       lower.includes("scope") ||

@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
   const platformDraftId = asString(payload.platformDraftId);
   const publicationTargetId = asString(payload.publicationTargetId);
   const requestedAccountId =
-    asString(payload.accountId) || config.config.accounts[0]?.accountId || "";
+    asString(payload.accountId);
   const title = asString(payload.title);
   const rawBody = asString(payload.body);
   const linkUrl = asString(payload.linkUrl);
@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!contentPackageId || !platformDraftId || !rawBody) {
+  if (!requestedAccountId || !publicationTargetId || !contentPackageId || !platformDraftId || !rawBody) {
     return jsonNoStore(
       {
         error:
@@ -116,6 +116,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const account=config.config.accounts.find(a=>a.accountId===requestedAccountId);
+  if(!account||account.authorType!=="member")return jsonNoStore({error:"Company Pages require explicit schedule authorization."},409);
   const published = await publishLinkedInDraft({
     accountId: requestedAccountId,
     assetLocation: asString(payload.assetLocation) || undefined,

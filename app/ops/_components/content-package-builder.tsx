@@ -4545,7 +4545,7 @@ export function ContentPackageBuilder({
                                 const amplifierAccounts =
                                   connectedLinkedInAccounts.filter(
                                     (account) =>
-                                      account.accountId !== draftAccountId,
+                                      account.accountId !== draftAccountId && !account.manager,
                                   );
 
                                 return (
@@ -4560,7 +4560,7 @@ export function ContentPackageBuilder({
                                         </StatusPill>
                                       ) : null}
                                     </div>
-                                    {draftAccount?.connected ? (
+                                    {draftAccount?.manager ? <p className="mt-2 text-xs text-slate-600">Company Page publishing requires explicit approval and scheduling from the calendar. Select and review multi-image or document media in the calendar.</p> : draftAccount?.connected ? (
                                       <>
                                         <button
                                           type="button"

@@ -5,8 +5,10 @@ import {
   publishLinkedInPost,
   uploadLinkedInImage,
   uploadLinkedInVideo,
+  uploadLinkedInDocument,
 } from "@/lib/ops/linkedin-client";
 import {
+  configForLinkedInAccount,
   findLinkedInAccount,
   resolveLinkedInConfig,
 } from "@/lib/ops/linkedin-config";
@@ -24,6 +26,8 @@ import {
   fetchPublicMediaBytes,
   resolvePublishImageUrl,
 } from "@/lib/ops/ops-publish-media";
+import {verifyManagerConnection} from "./linkedin-manager";
+import {validateManagerPublication,reserveManagerAttempt,finishManagerAttempt,validateCompanyMedia,targetMatches,type CompanyMedia} from "./linkedin-manager-publish";
 import { saveSocialPublishLog } from "@/lib/ops/social-connections-db";
 import { appendRequiredSocialMetadata } from "@/lib/ops/social-metadata";
 import type {
@@ -55,6 +59,8 @@ export type LinkedInDraftPublishInput = {
   sourceProjectId?: OpsProjectId;
   title?: string;
   studioOverride?: boolean;
+  studioDeliveryToken?: string;
+  companyMedia?: CompanyMedia;
   trigger: "autopublish" | "manual";
   requiredHashtags?: string[];
   socialMentions?: OpsSocialMention[];
@@ -153,7 +159,7 @@ export async function publishLinkedInDraft(
 
   const account = findLinkedInAccount(config.config, input.accountId);
 
-  if (!account) {
+  if (!account || !targetMatches(input.accountId,input.publicationTargetId)) {
     return {
       ok: false,
       error: {
@@ -225,6 +231,9 @@ export async function publishLinkedInDraft(
     };
   }
 
+  const company=account.oauthApp==="manager";
+  if(company&&input.trigger!=="autopublish")return {ok:false,error:{code:"body_invalid",message:"Company Page publishing requires explicit scheduling authorization, not manual publish."}};
+  const app=configForLinkedInAccount(config.config,account);
   const ready = await getReadyLinkedInConnection(config.config, account);
 
   if (!ready.ok) {
@@ -250,10 +259,39 @@ export async function publishLinkedInDraft(
     title: input.title,
   });
 
+  let attemptId:string|undefined;
   try {
     let mediaUrn: string | undefined;
+    let altText:string|undefined;
+    let images:{id:string;altText?:string}[]|undefined;
+    let documentTitle:string|undefined;
+    let approved:Awaited<ReturnType<typeof validateManagerPublication>>|undefined;
+    if(company){
+      const verified=await verifyManagerConnection(config.config,account);
+      if(verified.binding!==ready.value.binding)throw Error("Company identity changed.");
+      approved=await validateManagerPublication(input,verified.record);
+      if(approved.media.length&&verified.page.role!=="ADMINISTRATOR")throw Error("Company media requires Page administrator permissions.");
+      if(approved.media.length>1){
+        images=[];
+        for(const media of approved.media){
+          if(validateCompanyMedia(media)!=="image")throw Error("Multi-image requires images.");
+          images.push({id:await uploadLinkedInImage({config:app,accessToken:ready.value.accessToken,authorUrn:ready.value.authorUrn,
+            bytes:media.bytes,contentType:media.contentType}),altText:media.altText});
+        }
+      }else if(approved.media.length===1){
+        const media=approved.media[0],kind=validateCompanyMedia(media);
+        const upload=kind==="video"?uploadLinkedInVideo:kind==="document"?uploadLinkedInDocument:uploadLinkedInImage;
+        mediaUrn=await upload({config:app,accessToken:ready.value.accessToken,authorUrn:ready.value.authorUrn,
+          bytes:media.bytes,contentType:media.contentType});
+        altText=media.altText;documentTitle=media.title;
+      }
+      const fresh=await verifyManagerConnection(config.config,account);
+      if(fresh.binding!==verified.binding||approved.media.length&&fresh.page.role!=="ADMINISTRATOR")throw Error("Company identity or media permission changed during preparation.");
+      await validateManagerPublication(input,fresh.record);
+      attemptId=await reserveManagerAttempt({...approved,accountId:account.accountId,authorUrn:ready.value.authorUrn});
+    }
 
-    if (image.ok) {
+    if (!company && image.ok) {
       const fetched = await fetchPublicMediaBytes(image.imageUrl);
 
       if (fetched.kind === "video") {
@@ -279,10 +317,12 @@ export async function publishLinkedInDraft(
       accessToken: ready.value.accessToken,
       authorUrn: ready.value.authorUrn,
       commentary: body,
-      config: config.config,
+      config: app,
       mediaUrn,
+      altText,images,documentTitle,
     });
 
+    if(attemptId)await finishManagerAttempt(attemptId,published.platformPostId);
     const postedAt = new Date().toISOString();
     const logRecord: SocialPublishLogRecord = {
       accountId: account.accountId,
@@ -293,10 +333,10 @@ export async function publishLinkedInDraft(
       id: publishLogId,
       notes: [
         input.trigger === "autopublish"
-          ? image.ok
+          ? !company && image.ok
             ? `Scheduled autopublish to LinkedIn as ${account.label}. Image: ${image.imageUrl}`
             : `Scheduled autopublish to LinkedIn as ${account.label}.`
-          : image.ok
+          : !company && image.ok
             ? `Operator-approved manual publish to LinkedIn as ${account.label}. Image: ${image.imageUrl}`
             : `Operator-approved manual publish to LinkedIn as ${account.label}.`,
       ],
@@ -309,7 +349,8 @@ export async function publishLinkedInDraft(
       status: "success",
     };
 
-    await saveSocialPublishLog(logRecord).catch(() => undefined);
+    if(company)await saveSocialPublishLog(logRecord);
+    else await saveSocialPublishLog(logRecord).catch(() => undefined);
 
     return {
       ok: true,
@@ -325,7 +366,8 @@ export async function publishLinkedInDraft(
       },
     };
   } catch (error) {
-    const message =
+    if(attemptId)await finishManagerAttempt(attemptId,null).catch(()=>undefined);
+    const message = company ? (attemptId ? "Company publication outcome requires reconciliation; do not retry." : "Company preparation failed. Check saved authorization, identity, media, and previous attempts.") :
       error instanceof Error ? error.message : "LinkedIn publish failed.";
 
     const logRecord: SocialPublishLogRecord = {

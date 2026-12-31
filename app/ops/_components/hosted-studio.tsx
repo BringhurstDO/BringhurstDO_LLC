@@ -180,7 +180,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
       <p>Campaign landing page · https://themelahealth.com/ · Historical SyncSOAP links unchanged.</p>
       <button disabled={busy||dirty} onClick={verify}>Check provider identities</button>
       {checks.map(c=><p key={c.intent}>{intents[c.intent]} · {c.status}</p>)}
-      <p>Provider identity alone cannot confirm posting rights.</p>
+      <p>Company LinkedIn checks approved organic publishing roles. Multi-image and document carousel alternatives remain manual; no Studio credential access is granted.</p>
     </details>
     <p role="status">{message}</p>
     {pkg&&!historical&&<nav>

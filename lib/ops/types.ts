@@ -153,6 +153,9 @@ export type OpsMediaMetadata = {
   creativeAngle: OpsCreativeAngle;
   productionEffort: OpsProductionEffort;
   assetLocation?: MetadataOnlyString;
+  /** Explicit, ordered Company Page attachments; never inferred or generated at publish time. */
+  linkedinAttachments?: {format:"multi-image"|"document";items:{assetLocation:string;altText?:string}[];title?:string};
+  linkedinAltText?: string;
   /** Short operator-approved copy rendered into a generated social image. */
   overlayHeadline?: SafeOpsText;
   overlayApproved?: boolean;
@@ -868,6 +871,14 @@ export type SocialConnectionPublicStatus = {
   connectedAt: string | null;
   /** Manual approval is always required before any publish. */
   manualApprovalRequired: true;
+  organizationUrn?: string;
+  organizationBinding?:string;
+  manager?: boolean;
+  pendingSelection?: boolean;
+  missingScopes?: string[];
+  publishingEnabled?: boolean;
+  expiresSoon?: boolean;
+  connectionIssue?: string;
 };
 
 /** Multi-account status response listing every configured account. */
@@ -896,6 +907,8 @@ export type SocialConnectionRecord = {
   authorUrn: string;
   accountLabel: MetadataOnlyString;
   /** AES-256-GCM ciphertext of the access token. */
+  linkedinAppFingerprint?: string;
+  linkedinAuthorizationId?: string;
   accessTokenCipher: string;
   /** AES-256-GCM ciphertext of the refresh token, when provided. */
   refreshTokenCipher: string | null;

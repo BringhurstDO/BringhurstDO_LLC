@@ -32,7 +32,7 @@ export const LINKEDIN_DEFAULT_ACCOUNT_ID = "account-bringhurstdo-linkedin";
  */
 export function scopesForAuthorType(authorType: SocialAuthorType) {
   if (authorType === "organization") {
-    return ["w_organization_social", "r_organization_social", "openid", "profile"];
+    return ["w_organization_social", "r_organization_social", "rw_organization_admin"];
   }
 
   return ["w_member_social", "openid", "profile"];
@@ -44,6 +44,7 @@ export type LinkedInAccountConfig = {
   authorType: SocialAuthorType;
   organizationUrn: string | null;
   scopes: string[];
+  oauthApp?: "manager";
 };
 
 export type LinkedInResolvedConfig = {
@@ -52,6 +53,7 @@ export type LinkedInResolvedConfig = {
   redirectUri: string;
   apiVersion: string;
   accounts: LinkedInAccountConfig[];
+  manager?: { clientId: string; clientSecret: string; redirectUri: string; apiVersion: string };
 };
 
 export type LinkedInConfigStatus =
@@ -133,12 +135,7 @@ function parseAccounts():
           ? record.organizationUrn.trim()
           : "";
 
-      if (authorType === "organization" && !organizationUrn) {
-        return {
-          ok: false,
-          reason: `LINKEDIN_ACCOUNTS entry ${accountId} is organization type and needs an organizationUrn.`,
-        };
-      }
+      // Old organization entries are ignored in favor of Manager account definitions.
 
       accounts.push(
         buildAccount({
@@ -217,33 +214,19 @@ export function resolveLinkedInConfig(): LinkedInConfigStatus {
   const clientSecret = process.env.LINKEDIN_CLIENT_SECRET?.trim();
   const redirectUri = process.env.LINKEDIN_REDIRECT_URI?.trim();
 
-  if (!clientId || !clientSecret || !redirectUri) {
-    return {
-      ok: false,
-      reason:
-        "LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, and LINKEDIN_REDIRECT_URI must all be set.",
-    };
-  }
-
   const accounts = parseAccounts();
-
-  if (!accounts.ok) {
-    return { ok: false, reason: accounts.reason };
-  }
-
-  const apiVersion =
-    process.env.LINKEDIN_API_VERSION?.trim() || LINKEDIN_DEFAULT_API_VERSION;
-
-  return {
-    ok: true,
-    config: {
-      accounts: accounts.accounts,
-      apiVersion,
-      clientId,
-      clientSecret,
-      redirectUri,
-    },
-  };
+  const manager = resolveManagerApplication();
+  const personalReady = !!(clientId && clientSecret && redirectUri && accounts.ok);
+  if (!personalReady && !manager) return {ok:false,reason:"Configure the personal LinkedIn or BringhurstDO Manager OAuth application."};
+  // Company accounts never use the personal app, even if legacy environment
+  // entries still list organizations. Preserve those account IDs, not tokens.
+  const personal = personalReady && accounts.ok ? accounts.accounts.filter(a => a.authorType === "member" && !MANAGER_ACCOUNTS.some(m=>m.accountId===a.accountId)) : [];
+  return {ok:true,config:{
+    accounts:[...personal, ...(manager ? MANAGER_ACCOUNTS : [])],
+    clientId:clientId || "",clientSecret:clientSecret || "",redirectUri:redirectUri || "",
+    apiVersion:process.env.LINKEDIN_API_VERSION?.trim() || LINKEDIN_DEFAULT_API_VERSION,
+    manager:manager ?? undefined,
+  }};
 }
 
 export function requireLinkedInConfig(): LinkedInResolvedConfig {
@@ -261,4 +244,33 @@ export function findLinkedInAccount(
   accountId: string,
 ): LinkedInAccountConfig | null {
   return config.accounts.find((account) => account.accountId === accountId) ?? null;
+}
+
+export const MANAGER_ACCOUNTS: LinkedInAccountConfig[] = [
+  ["account-bringhurstdo-linkedin","BringhurstDO LLC"],
+  ["account-syncsoap-linkedin","Themela Health (formerly SyncSOAP)"],
+  ["account-syncsafety-linkedin","SyncSafety"],
+].map(([accountId,label])=>({accountId,label,authorType:"organization",organizationUrn:null,scopes:scopesForAuthorType("organization"),oauthApp:"manager"}));
+
+export function resolveManagerApplication(){
+  if(process.env.OPS_LINKEDIN_MANAGER_ENABLED !== "true") return null;
+  const clientId=process.env.LINKEDIN_MANAGER_CLIENT_ID?.trim();
+  const clientSecret=process.env.LINKEDIN_MANAGER_CLIENT_SECRET?.trim();
+  const redirectUri=process.env.LINKEDIN_MANAGER_REDIRECT_URI?.trim();
+  if(!clientId||!clientSecret||!redirectUri||clientId===process.env.LINKEDIN_CLIENT_ID?.trim()) return null;
+  try {
+    const u=new URL(redirectUri);
+    if(u.pathname!=="/ops/api/social/linkedin/callback"||u.search||u.hash||u.username||u.password||
+      u.protocol!=="https:")return null;
+  } catch {return null;}
+  return {clientId,clientSecret,redirectUri,apiVersion:process.env.LINKEDIN_MANAGER_API_VERSION?.trim()||"202609"};
+}
+export function configForLinkedInAccount(config:LinkedInResolvedConfig,account:LinkedInAccountConfig):LinkedInResolvedConfig{
+  if(account.oauthApp!=="manager")return config;
+  if(!config.manager)throw Error("BringhurstDO Manager is not configured.");
+  return {...config,...config.manager};
+}
+export function managerPublishingEnabled(){
+  return process.env.LINKEDIN_MANAGER_ACCESS_TIER==="standard" &&
+    process.env.OPS_LINKEDIN_MANAGER_PUBLISH_ENABLED==="true";
 }

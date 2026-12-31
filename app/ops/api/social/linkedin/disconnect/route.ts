@@ -4,6 +4,7 @@ import {
   findLinkedInAccount,
   resolveLinkedInConfig,
 } from "@/lib/ops/linkedin-config";
+import {pendingId} from "@/lib/ops/linkedin-manager";
 import { deleteSocialConnection } from "@/lib/ops/social-connections-db";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ function jsonNoStore(body: unknown, status = 200) {
 }
 
 export async function POST(request: NextRequest) {
+  if(request.headers.get("origin")!==request.nextUrl.origin)return jsonNoStore({error:"Same-origin request required."},403);
   const config = resolveLinkedInConfig();
 
   if (!config.ok) {
@@ -33,7 +35,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (!accountId) {
-    accountId = config.config.accounts[0]?.accountId ?? "";
+    return jsonNoStore({error:"Explicit account required."},400);
   }
 
   const account = findLinkedInAccount(config.config, accountId);
@@ -44,10 +46,10 @@ export async function POST(request: NextRequest) {
 
   try {
     await deleteSocialConnection("LinkedIn", account.accountId);
+    if(account.oauthApp==="manager")await deleteSocialConnection("LinkedIn",pendingId(account.accountId));
     return jsonNoStore({ disconnected: true, accountId: account.accountId });
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Failed to disconnect LinkedIn.";
+  } catch {
+    const message = "Failed to disconnect LinkedIn.";
     return jsonNoStore({ error: message }, 502);
   }
 }

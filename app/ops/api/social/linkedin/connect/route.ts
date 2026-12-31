@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { oauthCookieOptions } from "@/lib/ops/oauth-cookie-options";
-import { redirectToCanonicalOpsOrigin } from "@/lib/ops/ops-public-origin";
 import { buildAuthorizationUrl } from "@/lib/ops/linkedin-client";
 import {
+  configForLinkedInAccount,
   findLinkedInAccount,
   resolveLinkedInConfig,
 } from "@/lib/ops/linkedin-config";
 import {
   createOAuthState,
+  oauthBinding,
   LINKEDIN_OAUTH_ACCOUNT_COOKIE,
   LINKEDIN_OAUTH_STATE_COOKIE,
   LINKEDIN_OAUTH_STATE_MAX_AGE_SECONDS,
@@ -27,10 +28,6 @@ function accountsRedirect(request: NextRequest, params: Record<string, string>) 
 }
 
 export async function GET(request: NextRequest) {
-  const canonicalRedirect = redirectToCanonicalOpsOrigin(request);
-  if (canonicalRedirect) {
-    return NextResponse.redirect(canonicalRedirect, 307);
-  }
 
   const status = resolveLinkedInConfig();
 
@@ -41,9 +38,7 @@ export async function GET(request: NextRequest) {
   }
 
   const requestedAccountId =
-    request.nextUrl.searchParams.get("account")?.trim() ||
-    status.config.accounts[0]?.accountId ||
-    "";
+    request.nextUrl.searchParams.get("account")?.trim() || "";
   const account = findLinkedInAccount(status.config, requestedAccountId);
 
   if (!account) {
@@ -54,14 +49,14 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const state = createOAuthState();
-  const authorizationUrl = buildAuthorizationUrl(status.config, account, state);
+  const app = configForLinkedInAccount(status.config, account);
+  if(request.nextUrl.origin !== new URL(app.redirectUri).origin)
+    return NextResponse.redirect(new URL(request.nextUrl.pathname+request.nextUrl.search,app.redirectUri));
+  const state = createOAuthState(oauthBinding(account.accountId, app.clientId, app.redirectUri));
+  const authorizationUrl = buildAuthorizationUrl(app, account, state);
 
   const response = NextResponse.redirect(authorizationUrl);
-  const cookieOptions = oauthCookieOptions(
-    request,
-    LINKEDIN_OAUTH_STATE_MAX_AGE_SECONDS,
-  );
+  const cookieOptions = { ...oauthCookieOptions(request,LINKEDIN_OAUTH_STATE_MAX_AGE_SECONDS), domain:undefined, sameSite:"lax" as const };
   response.cookies.set(LINKEDIN_OAUTH_STATE_COOKIE, state, cookieOptions);
   response.cookies.set(
     LINKEDIN_OAUTH_ACCOUNT_COOKIE,

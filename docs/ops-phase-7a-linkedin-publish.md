@@ -245,3 +245,11 @@ each brand page for org posting and resharing to succeed.
 5. Publish one approved draft and confirm the post appears on LinkedIn with the
    correct UTM link, and that an audit row exists in `ops_social_publish_log`.
 6. Confirm `/ops/*` still fails closed without Basic Auth.
+
+## Company Page follow-up (local, not deployed)
+
+See [BringhurstDO Manager Company Page integration](ops-linkedin-company-manager.md)
+for the separate Manager OAuth app, stable account mapping, approved Page roles,
+explicit scheduling and duplicate prevention, Development Tier limits, media
+support and operator handoff. Its rules supersede historic organization-mode
+configuration above; existing personal and historical records remain in place.

@@ -1,5 +1,6 @@
 import "server-only";
 
+import {verifyManagerConnection} from "./linkedin-manager";
 import { refreshAccessToken } from "@/lib/ops/linkedin-client";
 import type {
   LinkedInAccountConfig,
@@ -22,6 +23,7 @@ export type LinkedInReadyConnection = {
   accessToken: string;
   authorUrn: string;
   accountLabel: string;
+  binding?: string;
 };
 
 /**
@@ -35,6 +37,13 @@ export async function getReadyLinkedInConnection(
   | { ok: true; value: LinkedInReadyConnection }
   | { ok: false; error: LinkedInConnectionError }
 > {
+  if(account.authorType==="organization"){
+    if(account.oauthApp!=="manager")return {ok:false,error:{code:"not_connected",message:"Company Pages require BringhurstDO Manager."}};
+    try{
+      const ready=await verifyManagerConnection(config,account);
+      return {ok:true,value:{accessToken:ready.token,authorUrn:ready.page.urn,accountLabel:ready.page.name,binding:ready.binding}};
+    }catch(error){return {ok:false,error:{code:"not_connected",message:error instanceof Error?error.message:"Company Page verification failed."}};}
+  }
   let connection;
   try {
     connection = await loadSocialConnection("LinkedIn", account.accountId);
@@ -61,6 +70,8 @@ export async function getReadyLinkedInConnection(
     };
   }
 
+  if(connection.authorType!=="member"||!/^urn:li:person:[^:]+$/.test(connection.authorUrn)||connection.linkedinAppFingerprint)
+    return {ok:false,error:{code:"not_connected",message:"Personal LinkedIn identity mismatch."}};
   if (connectionExpired(connection)) {
     const refreshToken = decryptRefreshToken(connection);
 
