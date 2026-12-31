@@ -55,7 +55,8 @@
     "ops:check-autopublish-scheduling": "npx tsx scripts/check-autopublish-scheduling.ts",
     "social:card": "node scripts/generate-brand-social-card.cjs",
     "social:animate": "node scripts/generate-social-animation.cjs",
-    "ops:check-linkedin-manager": "node --conditions=react-server --import tsx scripts/check-linkedin-manager.ts"
+    "ops:check-linkedin-manager": "node --conditions=react-server --import tsx scripts/check-linkedin-manager.ts",
+    "ops:check-reviewer": "node --conditions=react-server --import tsx scripts/check-ops-reviewer.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",

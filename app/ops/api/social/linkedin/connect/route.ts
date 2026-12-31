@@ -7,6 +7,7 @@ import {
   findLinkedInAccount,
   resolveLinkedInConfig,
 } from "@/lib/ops/linkedin-config";
+import { opsRoleFromHeaders } from "@/lib/ops/ops-reviewer";
 import {
   createOAuthState,
   oauthBinding,
@@ -29,7 +30,7 @@ function accountsRedirect(request: NextRequest, params: Record<string, string>) 
 
 export async function GET(request: NextRequest) {
 
-  const status = resolveLinkedInConfig();
+  const status = resolveLinkedInConfig(opsRoleFromHeaders(request.headers));
 
   if (!status.ok) {
     return NextResponse.redirect(

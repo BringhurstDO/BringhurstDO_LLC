@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {resolveLinkedInConfig,findLinkedInAccount} from "@/lib/ops/linkedin-config";
+import {opsRoleFromHeaders} from "@/lib/ops/ops-reviewer";
 import {listManagerAttempts,reconcileManagerReceipt} from "@/lib/ops/linkedin-manager-publish";
 import {managerOptions,selectManagerPage,verifyManagerConnection} from "@/lib/ops/linkedin-manager";
 export const runtime="nodejs";
@@ -7,7 +8,7 @@ export const dynamic="force-dynamic";
 const response=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"no-store"}});
 export async function POST(request:NextRequest){
   if(request.headers.get("origin")!==request.nextUrl.origin)return response({error:"Same-origin request required."},403);
-  const config=resolveLinkedInConfig();
+  const config=resolveLinkedInConfig(opsRoleFromHeaders(request.headers));
   if(!config.ok)return response({error:config.reason},503);
   let body;try{body=await request.json();}catch{return response({error:"Invalid request."},400);}
   const account=findLinkedInAccount(config.config,typeof body?.accountId==="string"?body.accountId:"");

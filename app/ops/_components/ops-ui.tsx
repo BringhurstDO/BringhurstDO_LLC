@@ -1,4 +1,6 @@
+import {headers} from "next/headers";
 import {BarChart3, ShieldCheck} from "lucide-react";
+import {opsRoleFromHeaders} from "@/lib/ops/ops-reviewer";
 import {OpsNavigation} from "./ops-navigation";
 import type { OpsTone } from "@/lib/ops/types";
 
@@ -21,9 +23,10 @@ export const toneDotClasses: Record<OpsTone, string> = {
 /** Ops pages use a slightly narrower shell than site marketing pages for readability. */
 export const opsShellClass = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8";
 
-export function OpsTopNav() {
+export async function OpsTopNav() {
   const hosted = process.env.VERCEL_ENV === "production";
-  return <OpsNavigation hosted={hosted} studio={hosted || process.env.NODE_ENV === "development"} />;
+  const reviewer = opsRoleFromHeaders(await headers()) === "reviewer";
+  return <OpsNavigation hosted={hosted} studio={!reviewer && (hosted || process.env.NODE_ENV === "development")} reviewer={reviewer} />;
 }
 
 export function OpsLegend(){

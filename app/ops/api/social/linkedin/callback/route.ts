@@ -16,7 +16,7 @@ import {
   verifyOAuthState,
   oauthBinding,
 } from "@/lib/ops/linkedin-oauth-state";
-import {opsAuthSessionCookieName,verifyOpsAuthSessionValue} from "@/lib/ops/ops-auth-session";
+import {opsAuthSessionCookieName,verifyOpsAuthSession} from "@/lib/ops/ops-auth-session";
 import {savePendingManager} from "@/lib/ops/linkedin-manager";
 import { saveSocialConnection } from "@/lib/ops/social-connections-db";
 
@@ -63,7 +63,10 @@ function oauthTroubleshootingHint(errorCode: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const status = resolveLinkedInConfig();
+  const session = await verifyOpsAuthSession(
+    request.cookies.get(opsAuthSessionCookieName())?.value,
+  );
+  const status = resolveLinkedInConfig(session.ok ? session.role : "operator");
 
   if (!status.ok) {
     return clearOAuthCookies(
@@ -85,7 +88,7 @@ export async function GET(request: NextRequest) {
       !verifyOAuthState(state,cookieState,oauthBinding(account.accountId,app.clientId,app.redirectUri))){
     return clearOAuthCookies(NextResponse.redirect(accountsRedirect(request,{linkedin_error:"OAuth state validation failed. Reconnect."})));
   }
-  if(account.oauthApp==="manager"&&!await verifyOpsAuthSessionValue(request.cookies.get(opsAuthSessionCookieName())?.value)){
+  if(account.oauthApp==="manager"&&!session.ok){
     return clearOAuthCookies(NextResponse.redirect(accountsRedirect(request,{linkedin_error:"Ops session expired; sign in and reconnect."})));
   }
   if(searchParams.has("error")){

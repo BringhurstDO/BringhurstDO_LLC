@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { BadgeCheck, Ban, ClipboardList, ExternalLink } from "lucide-react";
 
 import { LinkedInConnectPanel } from "@/app/ops/_components/linkedin-connect-panel";
@@ -16,6 +17,7 @@ import {
   StatusPill,
 } from "@/app/ops/_components/ops-ui";
 import { opsDashboardData } from "@/lib/ops/mock-data";
+import { opsRoleFromHeaders } from "@/lib/ops/ops-reviewer";
 import { OPS_PLATFORM_READINESS } from "@/lib/ops/platform-readiness";
 import type {
   OpsAccountRegistryEntry,
@@ -129,6 +131,7 @@ export default async function OpsAccountsPage({
     typeof params.x === "string" ? params.x : undefined;
   const xConnectError =
     typeof params.x_error === "string" ? params.x_error : undefined;
+  const reviewer = opsRoleFromHeaders(await headers()) === "reviewer";
   const { accountRegistry, socialMetricPlaceholders } = opsDashboardData;
   const projectAccounts = accountRegistry.filter((account) => account.kind === "project");
   const founderAccounts = accountRegistry.filter((account) => account.kind === "founder");
@@ -144,7 +147,9 @@ export default async function OpsAccountsPage({
       <OpsPageHeader
         eyebrow="Account registry"
         title="Accounts"
-        description="Open a platform to manage connections. Directory entries describe accounts and do not grant posting access."
+        description={reviewer
+          ? "LinkedIn reviewer preview. Connect a test Company Page you administer, then run the read-only check. Publishing and production drafts are disabled."
+          : "Open a platform to manage connections. Directory entries describe accounts and do not grant posting access."}
       />
 
       <div className={`${opsShellClass} grid gap-6 py-6`}>
@@ -164,6 +169,14 @@ export default async function OpsAccountsPage({
             connectErrorHint={connectErrorHint}
           />
           </div>
+          {reviewer ? (
+            <section className="rounded-lg border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700">
+              <h2 className="font-sans text-base font-semibold text-slate-950">Sample organic Page post</h2>
+              <p className="mt-2 whitespace-pre-wrap">Introducing Themela Health{"\n\n"}We are building Themela Health so clinicians can stay with the conversation and review a structured SOAP draft afterward. Clinical judgment stays with the clinician.</p>
+              <p className="mt-3 text-slate-500">This caption is sample public copy for review. Company Page publishing stays off until LinkedIn grants Standard Tier. Comments, reactions, and Page analytics are outside this application.</p>
+            </section>
+          ) : (
+          <>
           <XConnectPanel
             connectError={xConnectError}
             connectResult={xConnectResult}
@@ -179,8 +192,10 @@ export default async function OpsAccountsPage({
             connectSkippedCount={metaConnectSkippedCount}
           />
           </div>
+          </>
+          )}
 
-        <details className="opsFold"><summary>Publishing permissions and readiness</summary>
+        {reviewer ? null : <><details className="opsFold"><summary>Publishing permissions and readiness</summary>
         <OpsPanel
           title="Connection Readiness"
           eyebrow="Publishing checks"
@@ -374,7 +389,7 @@ export default async function OpsAccountsPage({
             ))}
           </div>
         </MockDataPanel>
-        </details>
+        </details></>}
       </div>
     </main>
   );

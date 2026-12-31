@@ -46,3 +46,9 @@ Suggested selections for the operator to review
 Confirm the exact registered legal name, alternate names, registered address, customer geography and whether any other app under the same Page has Standard access. The public privacy policy at https://www.bringhurstdo.com/privacy was updated on 2026-12-31 to cover BringhurstDO Manager, Company Page identifiers, publication receipts, and deletion on LinkedIn request. Disconnect still does not by itself delete receipts. Check any claims about partnerships separately from merely using a platform API.
 
 The questionnaire requires both a recording link and a product link with test login details. Never put passwords in this file.
+
+Reviewer preview, after the env vars in [ops-linkedin-reviewer.md](ops-linkedin-reviewer.md) are set:
+
+- Product: `https://www.bringhurstdo.com/ops/accounts#linkedin`
+- Username: `linkedin-reviewer`
+- Password: the value generated for `OPS_REVIEWER_PASSWORD_SHA256`, never stored in git.

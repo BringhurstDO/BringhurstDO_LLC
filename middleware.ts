@@ -6,8 +6,14 @@ import {
   createOpsAuthSessionValue,
   opsAuthSessionCookieName,
   opsAuthSessionCookieOptions,
-  verifyOpsAuthSessionValue,
+  verifyOpsAuthSession,
 } from "@/lib/ops/ops-auth-session";
+import {
+  OPS_ROLE_HEADER,
+  reviewerCredentials,
+  reviewerPathAllowed,
+  type OpsAuthRole,
+} from "@/lib/ops/ops-reviewer";
 
 const OPS_REALM = "BringhurstDO Ops";
 
@@ -102,8 +108,12 @@ function constantTimeEqual(left: string, right: string) {
   return diff === 0;
 }
 
-async function attachSessionCookie(request: NextRequest, response: NextResponse) {
-  const session = await createOpsAuthSessionValue();
+async function attachSessionCookie(
+  request: NextRequest,
+  response: NextResponse,
+  role: OpsAuthRole,
+) {
+  const session = await createOpsAuthSessionValue(role);
   if (!session) {
     return response;
   }
@@ -120,11 +130,32 @@ async function attachSessionCookie(request: NextRequest, response: NextResponse)
   return response;
 }
 
-function nextAuthorizedResponse() {
-  const response = NextResponse.next();
+function nextAuthorizedResponse(request?: NextRequest, role: OpsAuthRole = "operator") {
+  const requestHeaders = request ? new Headers(request.headers) : undefined;
+  requestHeaders?.set(OPS_ROLE_HEADER, role);
+  const response = requestHeaders
+    ? NextResponse.next({ request: { headers: requestHeaders } })
+    : NextResponse.next();
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
+}
+
+function restrictReviewer(request: NextRequest, response: NextResponse, role: OpsAuthRole) {
+  if (role !== "reviewer") {
+    return response;
+  }
+  const pathname = request.nextUrl.pathname;
+  if (reviewerPathAllowed(pathname)) {
+    return response;
+  }
+  if (pathname.startsWith("/ops/api/")) {
+    return NextResponse.json(
+      { error: "Reviewer preview cannot access this." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  return NextResponse.redirect(new URL("/ops/accounts", request.url));
 }
 
 export async function middleware(request: NextRequest) {
@@ -176,29 +207,50 @@ export async function middleware(request: NextRequest) {
   }
 
   const sessionValue = request.cookies.get(opsAuthSessionCookieName())?.value;
-  const sessionValid = await verifyOpsAuthSessionValue(sessionValue);
+  const session = await verifyOpsAuthSession(sessionValue);
   const credentials = getBasicAuthCredentials(request);
 
   if (credentials) {
     const suppliedPasswordHash = await sha256Hex(credentials.password);
-    const usernameMatches = constantTimeEqual(
+    const operatorUsername = constantTimeEqual(
       credentials.username.trim(),
       configuredUsername,
     );
-    const passwordMatches = constantTimeEqual(
+    const operatorPassword = constantTimeEqual(
       suppliedPasswordHash,
       configuredPasswordHash,
     );
+    const reviewer = reviewerCredentials();
+    const reviewerUsername =
+      !!reviewer &&
+      credentials.username.trim() !== configuredUsername &&
+      constantTimeEqual(credentials.username.trim(), reviewer.username);
+    const reviewerPassword =
+      !!reviewer && constantTimeEqual(suppliedPasswordHash, reviewer.passwordHash);
 
-    if (!usernameMatches || !passwordMatches) {
+    let role: OpsAuthRole | null = null;
+    if (operatorUsername && operatorPassword) {
+      role = "operator";
+    } else if (reviewerUsername && reviewerPassword) {
+      role = "reviewer";
+    }
+    if (!role) {
       return unauthorized(request);
     }
 
-    return await attachSessionCookie(request, nextAuthorizedResponse());
+    return restrictReviewer(
+      request,
+      await attachSessionCookie(request, nextAuthorizedResponse(request, role), role),
+      role,
+    );
   }
 
-  if (sessionValid) {
-    return nextAuthorizedResponse();
+  if (session.ok) {
+    return restrictReviewer(
+      request,
+      nextAuthorizedResponse(request, session.role),
+      session.role,
+    );
   }
 
   return unauthorized(request);

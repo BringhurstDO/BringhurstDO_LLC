@@ -24,7 +24,7 @@ const groups = [
   ]],
 ] as const;
 
-export function OpsNavigation({hosted,studio}:{hosted:boolean;studio:boolean}){
+export function OpsNavigation({hosted,studio,reviewer}:{hosted:boolean;studio:boolean;reviewer?:boolean}){
   const path=usePathname();
   const [open,setOpen]=useState(false);
   const [compact,setCompact]=useState(false);
@@ -38,6 +38,7 @@ export function OpsNavigation({hosted,studio}:{hosted:boolean;studio:boolean}){
       {groups.map(([title,links])=><div key={title}>
         <small>{title}</small>
         {links.map(([href,label,Icon])=>{
+          if(reviewer&&href!=="/ops/accounts")return null;
           if(href==="/ops/studio"&&!studio)return null;
           const current=path===href||(href==="/ops/content"&&["/ops/content/new","/ops/content/series"].includes(path));
           return <Link key={href} prefetch={false} href={href} title={label} aria-label={label} aria-current={current?"page":undefined} onClick={()=>setOpen(false)}>

@@ -1,3 +1,5 @@
+import { isOpsAuthRole, type OpsAuthRole } from "@/lib/ops/ops-reviewer";
+
 const OPS_AUTH_SESSION_COOKIE = "ops_auth_session";
 const OPS_AUTH_SESSION_MAX_AGE_SECONDS = 60 * 60 * 12;
 
@@ -53,7 +55,7 @@ export function opsAuthSessionMaxAgeSeconds() {
   return OPS_AUTH_SESSION_MAX_AGE_SECONDS;
 }
 
-export async function createOpsAuthSessionValue() {
+export async function createOpsAuthSessionValue(role: OpsAuthRole = "operator") {
   const secret = sessionSecret();
   if (!secret) {
     return null;
@@ -61,38 +63,54 @@ export async function createOpsAuthSessionValue() {
 
   const expiresAt = Date.now() + OPS_AUTH_SESSION_MAX_AGE_SECONDS * 1000;
   const nonce = crypto.randomUUID();
-  const payload = `${expiresAt}.${nonce}`;
+  const payload = `${expiresAt}.${nonce}.${role}`;
   const signature = await hmacSha256Hex(secret, payload);
 
   return `${payload}.${signature}`;
 }
 
-export async function verifyOpsAuthSessionValue(value: string | undefined) {
+export async function verifyOpsAuthSession(value: string | undefined): Promise<
+  { ok: false } | { ok: true; role: OpsAuthRole }
+> {
   if (!value) {
-    return false;
+    return { ok: false };
   }
 
   const parts = value.split(".");
-  if (parts.length !== 3) {
-    return false;
+  if (parts.length !== 4) {
+    return { ok: false };
   }
 
-  const [expiresAtRaw, nonce, signature] = parts;
+  const [expiresAtRaw, nonce, role, signature] = parts;
   const expiresAt = Number(expiresAtRaw);
 
-  if (!nonce || !signature || !Number.isFinite(expiresAt) || expiresAt < Date.now()) {
-    return false;
+  if (
+    !nonce ||
+    !signature ||
+    !isOpsAuthRole(role) ||
+    !Number.isFinite(expiresAt) ||
+    expiresAt < Date.now()
+  ) {
+    return { ok: false };
   }
 
   const secret = sessionSecret();
   if (!secret) {
-    return false;
+    return { ok: false };
   }
 
-  const payload = `${expiresAtRaw}.${nonce}`;
+  const payload = `${expiresAtRaw}.${nonce}.${role}`;
   const expected = await hmacSha256Hex(secret, payload);
 
-  return timingSafeEqual(signature, expected);
+  if (!timingSafeEqual(signature, expected)) {
+    return { ok: false };
+  }
+
+  return { ok: true, role };
+}
+
+export async function verifyOpsAuthSessionValue(value: string | undefined) {
+  return (await verifyOpsAuthSession(value)).ok;
 }
 
 export function opsAuthSessionCookieOptions(hostname: string, secure: boolean) {

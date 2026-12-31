@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import {pendingId,validateManagerRecord,missingManagerScopes,managerBinding} from "@/lib/ops/linkedin-manager";
 import {configForLinkedInAccount, managerPublishingEnabled, resolveLinkedInConfig } from "@/lib/ops/linkedin-config";
+import { opsRoleFromHeaders } from "@/lib/ops/ops-reviewer";
 import {
   loadSocialConnection,
   toPublicConnectionStatus,
@@ -19,8 +20,9 @@ function jsonNoStore(body: unknown, status = 200) {
   });
 }
 
-export async function GET() {
-  const config = resolveLinkedInConfig();
+export async function GET(request: Request) {
+  const role = opsRoleFromHeaders(request.headers);
+  const config = resolveLinkedInConfig(role);
 
   if (!config.ok) {
     const response: SocialConnectionsStatusResponse = {
@@ -54,7 +56,7 @@ export async function GET() {
           pendingSelection:!!pending&&Date.now()-Date.parse(pending.connectedAt)<600000,
           missingScopes:record?missingManagerScopes(record.scopes,account):[],
           expiresSoon:!!record&&Date.parse(record.expiresAt)-Date.now()<14*86400000,
-          publishingEnabled:managerPublishingEnabled(),connectionIssue};
+          publishingEnabled:managerPublishingEnabled()&&role!=="reviewer",connectionIssue};
       }),
     );
 

@@ -3,7 +3,9 @@ import {ProductPicker} from "./_components/product-picker";
 import {selectedProduct} from "./product";
 import type { Metadata } from "next";
 
+import {headers} from "next/headers";
 import { OpsTopNav, OpsLegend } from "@/app/ops/_components/ops-ui";
+import {opsRoleFromHeaders} from "@/lib/ops/ops-reviewer";
 
 export const metadata: Metadata = {
   title: "Operator Console",
@@ -18,12 +20,19 @@ export default async function OpsLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // TODO: Basic Auth is temporary. Before adding mutation features, use
-  // Vercel Deployment Protection/SSO or a real auth provider with audit trails.
+  const reviewer = opsRoleFromHeaders(await headers()) === "reviewer";
   return (
     <div className="opsFrame">
       <OpsTopNav />
-      <div className="opsCanvas"><ProductPicker product={await selectedProduct()}/>{children}<OpsLegend /></div>
+      <div className="opsCanvas">
+        {reviewer ? (
+          <p className="mx-auto mb-4 max-w-6xl rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            LinkedIn reviewer preview. Production drafts, other social accounts, and publishing are disabled. Connect a test Company Page and run the read-only check.
+          </p>
+        ) : <ProductPicker product={await selectedProduct()}/>}
+        {children}
+        {reviewer ? null : <OpsLegend />}
+      </div>
     </div>
   );
 }

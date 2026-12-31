@@ -5,6 +5,7 @@ import {
   resolveLinkedInConfig,
 } from "@/lib/ops/linkedin-config";
 import {pendingId} from "@/lib/ops/linkedin-manager";
+import { opsRoleFromHeaders, REVIEWER_LINKEDIN_ACCOUNT_ID } from "@/lib/ops/ops-reviewer";
 import { deleteSocialConnection } from "@/lib/ops/social-connections-db";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,8 @@ function jsonNoStore(body: unknown, status = 200) {
 
 export async function POST(request: NextRequest) {
   if(request.headers.get("origin")!==request.nextUrl.origin)return jsonNoStore({error:"Same-origin request required."},403);
-  const config = resolveLinkedInConfig();
+  const role = opsRoleFromHeaders(request.headers);
+  const config = resolveLinkedInConfig(role);
 
   if (!config.ok) {
     return jsonNoStore({ error: config.reason }, 503);
@@ -42,6 +44,9 @@ export async function POST(request: NextRequest) {
 
   if (!account) {
     return jsonNoStore({ error: `Unknown LinkedIn account: ${accountId}` }, 400);
+  }
+  if (role === "reviewer" && account.accountId !== REVIEWER_LINKEDIN_ACCOUNT_ID) {
+    return jsonNoStore({ error: "Reviewer preview cannot change this account." }, 403);
   }
 
   try {

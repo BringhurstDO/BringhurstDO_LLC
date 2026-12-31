@@ -1,6 +1,7 @@
 import "server-only";
 
 import { databasePersistenceConfigured } from "@/lib/ops/persistence-db";
+import { REVIEWER_LINKEDIN_ACCOUNT_ID, type OpsAuthRole } from "@/lib/ops/ops-reviewer";
 import { socialTokenSecretConfigured } from "@/lib/ops/social-crypto";
 import type { SocialAuthorType } from "@/lib/ops/types";
 
@@ -185,7 +186,7 @@ function parseAccounts():
  * Resolve full server-side config or a precise reason it is unavailable.
  * Never throws and never logs secret values.
  */
-export function resolveLinkedInConfig(): LinkedInConfigStatus {
+export function resolveLinkedInConfig(role: OpsAuthRole = "operator"): LinkedInConfigStatus {
   if (!envEnabled()) {
     return {
       ok: false,
@@ -218,11 +219,15 @@ export function resolveLinkedInConfig(): LinkedInConfigStatus {
   const manager = resolveManagerApplication();
   const personalReady = !!(clientId && clientSecret && redirectUri && accounts.ok);
   if (!personalReady && !manager) return {ok:false,reason:"Configure the personal LinkedIn or BringhurstDO Manager OAuth application."};
+  if (role === "reviewer" && !manager) {
+    return {ok:false,reason:"BringhurstDO Manager is not configured for reviewer Page testing."};
+  }
   // Company accounts never use the personal app, even if legacy environment
   // entries still list organizations. Preserve those account IDs, not tokens.
   const personal = personalReady && accounts.ok ? accounts.accounts.filter(a => a.authorType === "member" && !MANAGER_ACCOUNTS.some(m=>m.accountId===a.accountId)) : [];
+  const managerAccounts = role === "reviewer" ? [REVIEWER_MANAGER_ACCOUNT] : MANAGER_ACCOUNTS;
   return {ok:true,config:{
-    accounts:[...personal, ...(manager ? MANAGER_ACCOUNTS : [])],
+    accounts:[...(role === "reviewer" ? [] : personal), ...(manager ? managerAccounts : [])],
     clientId:clientId || "",clientSecret:clientSecret || "",redirectUri:redirectUri || "",
     apiVersion:process.env.LINKEDIN_API_VERSION?.trim() || LINKEDIN_DEFAULT_API_VERSION,
     manager:manager ?? undefined,
@@ -245,6 +250,15 @@ export function findLinkedInAccount(
 ): LinkedInAccountConfig | null {
   return config.accounts.find((account) => account.accountId === accountId) ?? null;
 }
+
+export const REVIEWER_MANAGER_ACCOUNT: LinkedInAccountConfig = {
+  accountId: REVIEWER_LINKEDIN_ACCOUNT_ID,
+  label: "LinkedIn review sandbox",
+  authorType: "organization",
+  organizationUrn: null,
+  scopes: scopesForAuthorType("organization"),
+  oauthApp: "manager",
+};
 
 export const MANAGER_ACCOUNTS: LinkedInAccountConfig[] = [
   ["account-bringhurstdo-linkedin","BringhurstDO LLC"],
