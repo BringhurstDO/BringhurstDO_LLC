@@ -11,21 +11,33 @@ import {intents} from "@/lib/ops/studio-five";
 const path="/ops/api/studio/delivery";
 type Picker={slots?:Slot[];changeTime?:(slot:Slot)=>void};
 function Summary({item:i,slots,changeTime}:{item:Offer}&Picker){
- const {date,time}=slots?.find(s=>s.draft===i.draft)??i;
+ const slot=slots?.find(s=>s.draft===i.draft);
+ const {date,time}=slot??i;
+ const overrideVersion=slot?.overrideVersion===i.version?i.version:undefined;
  const today=zonedParts(new Date().toISOString()).date;
  const editable=changeTime&&!["Scheduled","Published","Sending","Check provider","Missed window"].includes(i.block);
  return <div className="rounded-lg bg-white p-3 text-slate-900">
    <strong>{intents[i.intent]} · {i.account}</strong>
    {editable?<div className="my-3 grid min-w-0 gap-3" style={{gridTemplateColumns:"minmax(0,1fr)"}}>
      <label className="grid min-w-0 gap-1">Publish date<input className="block w-full min-w-0 rounded border p-2" style={{minWidth:0,width:"100%",boxSizing:"border-box"}} type="date" min={today} value={date}
-       onChange={e=>changeTime({draft:i.draft,date:e.target.value,time})}/></label>
+       onChange={e=>changeTime({draft:i.draft,overrideVersion,date:e.target.value,time})}/></label>
      <label className="grid min-w-0 gap-1">Time (New York)<select className="block w-full min-w-0 rounded border p-2" style={{minWidth:0,width:"100%",boxSizing:"border-box"}} value={time}
-       onChange={e=>changeTime({draft:i.draft,date,time:e.target.value})}>
+       onChange={e=>changeTime({draft:i.draft,overrideVersion,date,time:e.target.value})}>
        {OPS_SCHEDULE_BUCKETS.map(b=><option key={b.id} value={b.localTime}>{b.localTime}</option>)}
      </select></label>
-     <button type="button" onClick={()=>changeTime({draft:i.draft,...nextWindow(Date.now())})}>Use next publishing window</button>
+     <button type="button" onClick={()=>changeTime({draft:i.draft,overrideVersion,...nextWindow(Date.now())})}>Use next publishing window</button>
      <small>Monday through Saturday · {i.file}</small>
    </div>:<p>{i.date} · {i.time} New York · {i.file}</p>}
+   {editable&&i.editorialHold&&<div className="my-3 grid gap-2 rounded-lg bg-amber-50 p-3 text-amber-950">
+     <p>{i.editorialHold}</p>
+     <label className="flex items-start gap-2">
+       <input type="checkbox" className="mt-1" checked={!!overrideVersion}
+         onChange={e=>changeTime({draft:i.draft,date,time,overrideVersion:e.target.checked?i.version:undefined})}/>
+       <span><strong>Override editorial hold</strong><br/>I verified release availability and claims for this caption and media on {intents[i.intent]}.</span>
+     </label>
+     <small>Applies only to this version. Send to scheduler still required.</small>
+   </div>}
+   {!changeTime&&i.overrideVersion&&<p>Editorial override confirmed for this version.</p>}
    {i.block&&i.block!==i.accountIssue&&<strong className="block text-amber-900">{i.block}</strong>}
    {editable&&i.accountIssue&&<div className="my-2 rounded-lg bg-amber-50 p-3 text-amber-950">
      <p>{i.accountIssue==="No stored connection"?intents[i.intent]+" is not connected.":i.accountIssue}</p>
@@ -75,7 +87,7 @@ export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,renderCa
    setBusy(true);setMessage("");
    try{
      const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},
-       body:JSON.stringify(cancel?{action:"cancel",token:cancel}:{action:"schedule-and-publish",digest:proposal,slots:items.map(({draft,date,time})=>({draft,date,time})),tokens:items.map(i=>i.token)})});
+       body:JSON.stringify(cancel?{action:"cancel",token:cancel}:{action:"schedule-and-publish",digest:proposal,slots:items.map(({draft,date,time,overrideVersion})=>({draft,date,time,overrideVersion})),tokens:items.map(i=>i.token)})});
      if(!response.ok)throw Error();
      const data:Delivery[]=await response.json();
      setJobs(data);onJobs?.(data);

@@ -1,5 +1,6 @@
+import {claimIssue} from "./studio-planning";
 import type {Candidate} from "./studio-handoff";
-export type Offer=Candidate & {accountIssue?:string;token:string;digest:string;packageId:string;version:number;target:string;binding:string};
+export type Offer=Candidate & {overrideVersion?:number;editorialHold?:string;accountIssue?:string;token:string;digest:string;packageId:string;version:number;target:string;binding:string};
 export type Delivery={confirmedAt?:string|null;item:Offer;state:string;url:string|null};
 export function sameSelection(offers:Offer[],tokens:string[]){
   const selected=offers.filter(i=>tokens.includes(i.token));
@@ -12,11 +13,26 @@ import {OPS_SCHEDULE_BUCKETS} from "./platform-schedule-defaults";
 import {zonedIso,zonedParts} from "./studio-week";
 
 export const slotsSchema=z.array(z.object({
+  overrideVersion:z.number().int().positive().optional(),
   draft:z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
   date:z.string().date(),
   time:z.string().refine(t=>OPS_SCHEDULE_BUCKETS.some(b=>b.localTime===t))
 }).strict()).max(15).refine(a=>new Set(a.map(i=>i.draft)).size===a.length);
 export type Slot=z.infer<typeof slotsSchema>[number];
+
+// Only an exact saved review can carry an operator acknowledgment into dispatch.
+export function editorialReview(item:Candidate,slot:Slot|undefined,version:number){
+  if(!["Verify release and claims","Review claims"].includes(item.block))return item;
+  const issue=claimIssue(item.body,undefined,item.asset==="rename");
+  if(issue==="Check for empty or sensitive text.")return {...item,block:issue};
+  const reason=item.block==="Verify release and claims"
+    ?item.asset==="thursday"?"Thursday requires a release check.":"This package is at least 30 days old."
+    :"";
+  const editorialHold=[reason,issue].filter(Boolean).join(" ");
+  if(!editorialHold||!slot?.overrideVersion||slot.overrideVersion!==version||slot.draft!==item.draft)
+    return {...item,editorialHold};
+  return {...item,block:"",editorialHold,overrideVersion:version};
+}
 
 export function retime(item:Candidate,slot:Slot|undefined,now:number,dispatch=false):Candidate{
   const {date,time}=slot??item;

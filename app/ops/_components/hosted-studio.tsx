@@ -203,11 +203,12 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
           event.preventDefault();
           if(dirty&&!event.repeat&&row.choice!=="Revise")void save();
         }
-      }}><small>{historical?"Superseded · Read only":held?"Held · Verify release and claims":"Unscheduled"} · {row.choice}</small>
+      }}><small>{historical?"Superseded · Read only":held?"Release and claims review":"Unscheduled"} · {row.choice}</small>
         {!multi&&<nav>{destinations.filter(k=>visible.some(i=>rows[i].draft===asset+'--'+k)).map(k=><button key={k} disabled={dirty||busy} aria-pressed={row.draft===asset+"--"+k}
           onClick={()=>select(pkg.drafts.findIndex(d=>d.id===asset+"--"+k))}>{intents[k]}</button>)}</nav>}
         <label>Caption<textarea disabled={busy||historical} rows={9} maxLength={5000} value={row.body} onChange={e=>edit({body:e.target.value,choice:"Draft"})}/></label>
         {issue&&<p>{issue}</p>}
+        {!historical&&!multi&&(held||issue)&&row.choice!=="Keep"&&<p>Choose Keep to review the editorial hold before scheduling.</p>}
         <label>Studio revision request
           <select className="block w-full rounded-lg border bg-white p-2" disabled={busy||historical}
             value={row.choice==="Revise"?row.reason??reasons[0]:""}

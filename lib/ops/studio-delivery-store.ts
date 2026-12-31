@@ -5,7 +5,7 @@ import {previewBatch} from "./studio-held-store";
 import {checkDestinations} from "./studio-target-check";
 import {opsDashboardData} from "./mock-data";
 import {resolveAutopublishConfig} from "./autopublish-config";
-import {retime,type Slot,sameSelection,type Delivery,type Offer} from "./studio-delivery";
+import {editorialReview,retime,type Slot,sameSelection,type Delivery,type Offer} from "./studio-delivery";
 import {createDatabaseOpsPersistenceAdapter} from "./persistence-db";
 import {platformScheduleBucketId,OPS_SCHEDULE_BUCKETS} from "./platform-schedule-defaults";
 import {sanitizePublishableBody} from "./publishable-copy";
@@ -29,7 +29,11 @@ export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promi
    where digest=$1 and r.draft=d->>'id' and a->>'id'=d->'media'->>0 order by r.draft,r.version desc`,[digest])]);
  const config=resolveAutopublishConfig();
  const records=config.enabled?(await createDatabaseOpsPersistenceAdapter().loadContentPackages()).contentPackages:[];
- const proposed=batch.items.map(i=>retime(i,slots.find(s=>s.draft===i.draft),Date.now(),dispatch));
+ const proposed=batch.items.map(item=>{
+   const slot=slots.find(s=>s.draft===item.draft);
+   const version=Number(rows.find(r=>r.draft===item.draft)?.version);
+   return retime(editorialReview(item,slot,version),slot,Date.now(),dispatch);
+ });
  return proposed.map(i=>{
    const row=rows.find(r=>r.draft===i.draft);
    const check=status.find(s=>s.intent===i.intent);

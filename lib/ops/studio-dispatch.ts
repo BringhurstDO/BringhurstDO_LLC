@@ -14,7 +14,7 @@ async function dispatch(i:Offer){
   const sql=db();
   let attempted=false,claimed=false;
   try{
-    const fresh=(await offers(i.digest,true,[{draft:i.draft,date:i.date,time:i.time}])).find(x=>x.draft===i.draft);
+    const fresh=(await offers(i.digest,true,[{draft:i.draft,date:i.date,time:i.time,overrideVersion:i.overrideVersion}])).find(x=>x.draft===i.draft);
     if(!fresh||fresh.block||fresh.binding!==i.binding||fresh.target!==i.target||
        fresh.version!==i.version||fresh.body!==i.body||fresh.when!==i.when||
        fresh.mediaHash!==i.mediaHash||fresh.accountId!==i.accountId)throw Error();
