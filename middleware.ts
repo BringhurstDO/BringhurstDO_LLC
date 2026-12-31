@@ -54,11 +54,7 @@ function wantsHtmlDocument(request: NextRequest) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return false;
   }
-  if (request.nextUrl.pathname.startsWith("/ops/api/")) {
-    return false;
-  }
-  const accept = request.headers.get("accept") ?? "";
-  return accept.includes("text/html");
+  return !request.nextUrl.pathname.startsWith("/ops/api/");
 }
 
 function unauthorized(request?: NextRequest) {
