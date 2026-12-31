@@ -155,6 +155,7 @@ export default async function OpsAccountsPage({
           <BoundaryPill>Manual approval before spending</BoundaryPill>
         </div>
 
+          <div id="linkedin" className="scroll-mt-24">
           <LinkedInConnectPanel
             connectResult={connectResult}
             connectError={connectError}
@@ -162,6 +163,7 @@ export default async function OpsAccountsPage({
             connectErrorCode={connectErrorCode}
             connectErrorHint={connectErrorHint}
           />
+          </div>
           <XConnectPanel
             connectError={xConnectError}
             connectResult={xConnectResult}

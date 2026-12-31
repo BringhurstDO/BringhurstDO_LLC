@@ -1,5 +1,6 @@
 import "server-only";
 
+import {linkedInScopes} from "./linkedin-scopes";
 import { neon } from "@neondatabase/serverless";
 
 import { databasePersistenceConfigured } from "@/lib/ops/persistence-db";
@@ -121,7 +122,9 @@ export async function loadSocialConnection(
     [connectionId(platform, accountId)],
   )) as { data: SocialConnectionRecord }[];
 
-  return rows[0]?.data ?? null;
+  const record=rows[0]?.data;
+  if(record && platform==="LinkedIn")return {...record,scopes:linkedInScopes(record.scopes)};
+  return record ?? null;
 }
 
 export async function deleteSocialConnection(

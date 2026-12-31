@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import {OPS_SCHEDULE_BUCKETS} from "@/lib/ops/platform-schedule-defaults";
 import {zonedParts} from "@/lib/ops/studio-week";
+import {nextWindow} from "@/lib/ops/studio-delivery";
 import type {Offer,Delivery,Slot} from "@/lib/ops/studio-delivery";
 import type {Receipt} from "@/lib/ops/studio-handoff";
 import {intents} from "@/lib/ops/studio-five";
@@ -15,16 +16,21 @@ function Summary({item:i,slots,changeTime}:{item:Offer}&Picker){
  const editable=changeTime&&!["Scheduled","Published","Sending","Check provider","Missed window"].includes(i.block);
  return <div className="rounded-lg bg-white p-3 text-slate-900">
    <strong>{intents[i.intent]} · {i.account}</strong>
-   {editable?<div className="my-3 flex flex-wrap items-end gap-3">
-     <label>Publish date<input className="block rounded border p-2" type="date" min={today} value={date}
+   {editable?<div className="my-3 grid min-w-0 gap-3" style={{gridTemplateColumns:"minmax(0,1fr)"}}>
+     <label className="grid min-w-0 gap-1">Publish date<input className="block w-full min-w-0 rounded border p-2" style={{minWidth:0,width:"100%",boxSizing:"border-box"}} type="date" min={today} value={date}
        onChange={e=>changeTime({draft:i.draft,date:e.target.value,time})}/></label>
-     <label>Time (New York)<select className="block rounded border p-2" value={time}
+     <label className="grid min-w-0 gap-1">Time (New York)<select className="block w-full min-w-0 rounded border p-2" style={{minWidth:0,width:"100%",boxSizing:"border-box"}} value={time}
        onChange={e=>changeTime({draft:i.draft,date,time:e.target.value})}>
        {OPS_SCHEDULE_BUCKETS.map(b=><option key={b.id} value={b.localTime}>{b.localTime}</option>)}
      </select></label>
+     <button type="button" onClick={()=>changeTime({draft:i.draft,...nextWindow(Date.now())})}>Use next publishing window</button>
      <small>Monday through Saturday · {i.file}</small>
    </div>:<p>{i.date} · {i.time} New York · {i.file}</p>}
-   {i.block&&<strong className="text-amber-900">{i.block}</strong>}
+   {i.block&&i.block!==i.accountIssue&&<strong className="block text-amber-900">{i.block}</strong>}
+   {editable&&i.accountIssue&&<div className="my-2 rounded-lg bg-amber-50 p-3 text-amber-950">
+     <p>{i.accountIssue==="No stored connection"?intents[i.intent]+" is not connected.":i.accountIssue}</p>
+     <Link className="font-semibold underline" href={i.intent.endsWith("linkedin")?"/ops/accounts#linkedin":"/ops/accounts"} target="_blank" rel="noopener">Open account setup</Link>
+   </div>}
    <p className="whitespace-pre-wrap">{i.body}</p>
  </div>;
 }
@@ -58,7 +64,7 @@ export function StudioHandoff({proposal,disabled=false,refresh=0,calendar=false,
    if(proposal&&!disabled&&valid)read(path+"?digest="+proposal+"&slots="+encodeURIComponent(selection)).then(data=>{
      if(live){setChoices(data);setVerified(selection)}
    })
-     .catch(()=>{if(live)setMessage("Could not verify this proposal. Reload before sending.")});
+     .catch(()=>{if(live){setMessage("Could not verify this proposal. Reload before sending.");setChoices([]);setVerified(selection)}});
    },250);
    return ()=>{live=false;clearTimeout(timer)};
  },[proposal,refresh,calendar,singleId,disabled,reload,selection,valid]);
@@ -85,7 +91,10 @@ export function StudioHandoff({proposal,disabled=false,refresh=0,calendar=false,
  const current=choices?.filter(i=>i.digest===proposal&&(!single||i.draft===single.draft&&i.version===single.version&&i.body===single.body));
  const ready=checking?[]:current?.filter(i=>!i.block)??[];
  const conflict=ready.some((i,n)=>ready.some((j,m)=>n!==m&&i.accountId===j.accountId&&i.when===j.when));
- const send=<button type="button" className="rounded-lg bg-teal-900 px-4 py-2 font-semibold text-white disabled:opacity-60"
+ const send=single&&!ready.length&&!checking&&current?.[0]?.block?<div role="status" className="grid gap-2">
+   <strong>Not scheduled. {current[0].accountIssue?"Check the account and publishing time above.":current[0].block}</strong>
+   <button type="button" onClick={()=>setReload(n=>n+1)}>Recheck availability</button>
+ </div>:<button type="button" className="rounded-lg bg-teal-900 px-4 py-2 font-semibold text-white disabled:opacity-60"
    disabled={busy||disabled||conflict||!ready.length} onClick={()=>submit(ready)}>
    {busy?"Checking…":single?"Send to scheduler":"Send "+ready.length+" eligible posts to scheduler"}
  </button>;

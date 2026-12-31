@@ -14,3 +14,14 @@ assert.equal(retime({...old,block:"Verify release and claims"},slot,now).block,"
 assert.deepEqual(retime(old,slot,Date.parse(next.when)+3000,true),next);
 for(const input of [[slot,slot],[{...slot,date:"2027-02-31"}],[{...slot,time:"18:01"}]])assert.ok(!slotsSchema.safeParse(input).success);
 console.log("Expired, future, Sunday, invalid, duplicate, holds, DST and dispatch passed");
+
+import {nextWindow} from "../lib/ops/studio-delivery";
+assert.deepEqual(nextWindow(Date.parse("2026-12-31T03:17:00Z")),{date:"2026-12-31",time:"09:00"});
+assert.deepEqual(nextWindow(Date.parse("2027-01-03T03:00:00Z")),{date:"2027-01-04",time:"09:00"});
+
+import {linkedInScopes} from "../lib/ops/linkedin-scopes";
+assert.deepEqual(linkedInScopes(["openid,profile,w_member_social"]),["openid","profile","w_member_social"]);
+assert.deepEqual(linkedInScopes(["openid profile","profile, w_member_social"]),["openid","profile","w_member_social"]);
+assert.ok(!linkedInScopes(["openid,w_member_social_extra"]).includes("w_member_social"));
+assert.ok(!linkedInScopes(["w_member_social"]).includes("w_organization_social"));
+console.log("Personal and company scope checks passed");

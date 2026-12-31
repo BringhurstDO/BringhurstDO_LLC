@@ -38,14 +38,15 @@ export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promi
    const occupied=history.some(j=>j.item.accountId===i.accountId&&j.item.when===i.when&&!["Cancelled","Invalidated","Blocked"].includes(j.state))||
      records.some(r=>r.platformDrafts.some(d=>d.publicationTargetId===target?.id&&d.autopublishEnabled&&
      d.suggestedScheduledFor===i.date&&OPS_SCHEDULE_BUCKETS.find(b=>b.id===(d.suggestedScheduleBucketId??platformScheduleBucketId(d.platform)))?.localTime===i.time));
-   const block=i.block||(!config.enabled||config.timeZone!=="America/New_York"?"Scheduler unavailable":
+   const accountIssue=!check?.binding?check?.status||"Verify account":undefined;
+   const block=existing?.state||i.block||(!config.enabled||config.timeZone!=="America/New_York"?"Scheduler unavailable":
      !process.env.BLOB_READ_WRITE_TOKEN?"Media storage unavailable":!row||!target?"Refresh the proposal":
-     !check?.binding?check?.status||"Verify account":existing?existing.state:occupied?"Time already reserved":
+     accountIssue?accountIssue:occupied?"Time already reserved":
      Number(row.size)>maxUploadBytesForContentType(row.mime)?"Media too large":
      sanitizePublishableBody(i.body)!==i.body?"Review caption formatting":
      i.intent==="x"&&(i.body.length>280||row.mime==="video/mp4")?"Adapt for X":"");
    const data={...i,digest,block,packageId:batch.id,version:Number(row?.version),target:target?.id??"",binding:check?.binding??""};
-   return {...data,token:checksum(Buffer.from(JSON.stringify([data,related.length])))};
+   return {...data,accountIssue,token:checksum(Buffer.from(JSON.stringify([data,related.length])))};
  });
 }
 export async function schedule(digest:string,tokens:string[],slots:Slot[]=[]){

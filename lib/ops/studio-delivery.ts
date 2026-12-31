@@ -1,5 +1,5 @@
 import type {Candidate} from "./studio-handoff";
-export type Offer=Candidate & {token:string;digest:string;packageId:string;version:number;target:string;binding:string};
+export type Offer=Candidate & {accountIssue?:string;token:string;digest:string;packageId:string;version:number;target:string;binding:string};
 export type Delivery={item:Offer;state:string;url:string|null};
 export function sameSelection(offers:Offer[],tokens:string[]){
   const selected=offers.filter(i=>tokens.includes(i.token));
@@ -26,4 +26,17 @@ export function retime(item:Candidate,slot:Slot|undefined,now:number,dispatch=fa
     zonedParts(when).date!==date?"Invalid day":
     !dispatch&&Date.parse(when)<=now?"Choose a future date and time":"");
   return {...item,date,time,when,block};
+}
+
+export function nextWindow(now:number){
+ const today=zonedParts(new Date(now).toISOString()).date;
+ for(let offset=0;offset<4;offset++){
+   const day=new Date(Date.parse(today+"T12:00Z")+offset*86400000);
+   if(day.getUTCDay()===0)continue;
+   const date=day.toISOString().slice(0,10);
+   for(const {localTime:time} of OPS_SCHEDULE_BUCKETS){
+     if(Date.parse(zonedIso(date,time))>now+300000)return {date,time};
+   }
+ }
+ throw Error("No upcoming window");
 }

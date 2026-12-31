@@ -1,3 +1,4 @@
+import {linkedInScopes} from "@/lib/ops/linkedin-scopes";
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
@@ -140,7 +141,7 @@ export async function GET(request: NextRequest) {
       platform: "LinkedIn",
       refreshToken: token.refreshToken,
       refreshTokenExpiresAt: token.refreshTokenExpiresAt,
-      scopes: token.scope ? token.scope.split(" ") : account.scopes,
+      scopes: token.scope ? linkedInScopes([token.scope]) : account.scopes,
     });
 
     return clearOAuthCookies(
