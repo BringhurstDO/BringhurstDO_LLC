@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   },
 };
 
-const lastUpdated = "July 15, 2026";
+const lastUpdated = "December 31, 2026";
 
 const sections = [
   {
@@ -18,7 +18,7 @@ const sections = [
     title: "Overview",
     paragraphs: [
       "BringhurstDO LLC (\"BringhurstDO,\" \"we,\" \"us\") operates bringhurstdo.com and related internal business tools. This Privacy Policy explains what information we collect, how we use it, and the choices available to you.",
-      "This policy applies to visitors of our public website and to authorized operators who use our private internal operations tools. It does not replace product-specific privacy terms that may apply to separate applications such as SyncSOAP or SyncSafety when those products offer their own user accounts or clinical workflows.",
+      "This policy applies to visitors of our public website and to authorized operators who use our private internal operations tools, including BringhurstDO Ops. It does not replace product-specific privacy terms that may apply to separate applications such as Themela Health (formerly SyncSOAP) or SyncSafety when those products offer their own user accounts or clinical workflows.",
     ],
   },
   {
@@ -28,8 +28,8 @@ const sections = [
       "Public website. When you visit bringhurstdo.com, our hosting provider may automatically receive standard technical information such as your IP address, browser type, device type, referring URL, and the pages you request. We do not use third-party advertising cookies on the public marketing site.",
       "Website analytics. We use Vercel Web Analytics to understand anonymous, aggregate website traffic such as page views, referring sites, approximate geography, browser, and device type. Vercel Web Analytics does not use third-party cookies, and we exclude visits to the private /ops console from this collection.",
       "Contact and business inquiries. If you contact us by email or through a business channel, we receive the information you choose to send, such as your name, email address, organization, and message content.",
-      "Authorized internal tools. Access to our private operations dashboard is restricted to authorized personnel. Those tools may store business metadata such as content drafts, campaign labels, publication targets, and operational notes. They are designed not to store protected health information, patient identifiers, clinical encounter content, or similar sensitive records.",
-      "LinkedIn integration (authorized operators only). If an authorized operator connects a LinkedIn account to our internal publishing tools, LinkedIn may share account and authorization information with us through OAuth, such as a member identifier, display name, authorized scopes, and tokens needed to publish or reshare content on behalf of accounts the operator administers. We use this integration only for operator-approved social publishing workflows initiated inside our internal tools.",
+      "Authorized internal tools. Access to our private operations dashboard is restricted to authorized personnel. Those tools may store business metadata such as content drafts, campaign labels, publication targets, media used for public posts, publication receipts, and operational notes. They are designed not to store protected health information, patient identifiers, clinical encounter content, or similar sensitive records.",
+      "Social publishing integrations (authorized operators only). If an authorized operator connects a LinkedIn, Meta (Facebook or Instagram), or X account to our internal publishing tools, the platform may share account and authorization information with us through OAuth. For LinkedIn this can include a member identifier, display name, authorized scopes, and tokens needed to publish or, for a personal profile, reshare content. For company Pages connected through our BringhurstDO Manager LinkedIn application, this can also include the selected Page name, Page identifier, administrator role, and, after a post is published, the resulting post identifier and link. We use these integrations only for operator-approved social publishing workflows initiated inside our internal tools. We do not use these APIs to manage comments, monitor member profiles, collect leads, or serve advertising.",
     ],
   },
   {
@@ -37,7 +37,7 @@ const sections = [
     title: "How we use information",
     paragraphs: [
       "We use information to operate and improve our website, respond to inquiries, maintain security, and support authorized internal business operations.",
-      "For LinkedIn-connected workflows, we use authorization data solely to maintain the connection, publish or reshare content after explicit operator approval, refresh access when required, and maintain a metadata-only audit record of publishing actions. We do not sell personal information or use LinkedIn authorization data for unrelated advertising.",
+      "For social publishing workflows, we use authorization data solely to maintain the connection, identify the destination Page or account the operator selected, publish or, for a personal LinkedIn profile, reshare content after explicit operator approval, refresh access when a stored refresh token is available, and maintain a metadata-only audit record of publishing actions. Personal LinkedIn connections may store a refresh token when LinkedIn issues one. Company Page connections through BringhurstDO Manager currently store an access token and do not store a refresh token. We do not sell personal information or use platform authorization data for unrelated advertising.",
     ],
   },
   {
@@ -45,7 +45,7 @@ const sections = [
     title: "Sharing and service providers",
     paragraphs: [
       "We may share information with service providers that help us host the website, operate infrastructure, store encrypted credentials, or deliver authorized publishing actions. These providers process information on our instructions and for business purposes such as hosting, database storage, and API connectivity.",
-      "When an authorized operator publishes through LinkedIn, the content and associated account action are transmitted to LinkedIn under LinkedIn's own terms and privacy policy.",
+      "When an authorized operator publishes through LinkedIn, Meta, or X, the content and associated account action are transmitted to that platform under the platform's own terms and privacy policy.",
       "We may also disclose information if required by law, to protect our rights or safety, or in connection with a business transfer subject to appropriate safeguards.",
     ],
   },
@@ -62,7 +62,7 @@ const sections = [
     title: "Your choices and rights",
     paragraphs: [
       "You may choose not to provide information beyond what is automatically collected when browsing the public website.",
-      "Authorized operators may disconnect LinkedIn accounts from our internal tools at any time through the accounts management interface. Disconnecting removes stored connection credentials from our systems, subject to routine backup and audit retention windows.",
+      "Authorized operators may disconnect LinkedIn, Meta, and X accounts from our internal tools at any time through the accounts management interface. Disconnecting removes stored connection credentials, including access tokens and any stored refresh tokens, from our systems, subject to routine backup and audit retention windows. Disconnecting a Company Page does not by itself delete publication receipts such as Page identifiers or post identifiers. If LinkedIn or another platform requires deletion of data obtained through its APIs, we will delete those records from the operations database and allow residual copies to expire from routine backups. To make such a request, contact us using the information below.",
       "Depending on where you live, you may have rights to access, correct, delete, or restrict certain processing of personal information. To make a request, contact us using the information below.",
     ],
   },
