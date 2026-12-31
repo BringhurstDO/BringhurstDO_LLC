@@ -4,7 +4,7 @@ import {previewBatch} from "./studio-held-store";
 import {checkDestinations} from "./studio-target-check";
 import {opsDashboardData} from "./mock-data";
 import {resolveAutopublishConfig} from "./autopublish-config";
-import {sameSelection,type Delivery,type Offer} from "./studio-delivery";
+import {retime,type Slot,sameSelection,type Delivery,type Offer} from "./studio-delivery";
 import {createDatabaseOpsPersistenceAdapter} from "./persistence-db";
 import {platformScheduleBucketId,OPS_SCHEDULE_BUCKETS} from "./platform-schedule-defaults";
 import {sanitizePublishableBody} from "./publishable-copy";
@@ -19,7 +19,7 @@ export async function calendar():Promise<Delivery[]>{
    from themela_drafts.delivery j order by due desc`);
  return rows.map(r=>({item:r.item,state:r.state,url:r.url}));
 }
-export async function offers(digest:string,dispatch=false):Promise<Offer[]>{
+export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promise<Offer[]>{
  const [batch,status,history,rows]=await Promise.all([previewBatch(digest),checkDestinations(),dispatch?Promise.resolve([] as Delivery[]):calendar(),db().query(`
    select distinct on (r.draft) r.draft,r.version,a->>'mime' as mime,a->>'bytes' as size
    from themela_drafts.review r join themela_drafts.packages p using(digest)
@@ -28,15 +28,17 @@ export async function offers(digest:string,dispatch=false):Promise<Offer[]>{
    where digest=$1 and r.draft=d->>'id' and a->>'id'=d->'media'->>0 order by r.draft,r.version desc`,[digest])]);
  const config=resolveAutopublishConfig();
  const records=config.enabled?(await createDatabaseOpsPersistenceAdapter().loadContentPackages()).contentPackages:[];
- return batch.items.map(i=>{
+ const proposed=batch.items.map(i=>retime(i,slots.find(s=>s.draft===i.draft),Date.now(),dispatch));
+ return proposed.map(i=>{
    const row=rows.find(r=>r.draft===i.draft);
    const check=status.find(s=>s.intent===i.intent);
    const target=opsDashboardData.publicationTargets.find(t=>t.accountId===i.accountId);
    const related=history.filter(j=>j.item.packageId===batch.id&&j.item.draft===i.draft);
    const existing=related.find(j=>!["Cancelled","Invalidated","Blocked"].includes(j.state));
-   const occupied=records.some(r=>r.platformDrafts.some(d=>d.publicationTargetId===target?.id&&d.autopublishEnabled&&
+   const occupied=history.some(j=>j.item.accountId===i.accountId&&j.item.when===i.when&&!["Cancelled","Invalidated","Blocked"].includes(j.state))||
+     records.some(r=>r.platformDrafts.some(d=>d.publicationTargetId===target?.id&&d.autopublishEnabled&&
      d.suggestedScheduledFor===i.date&&OPS_SCHEDULE_BUCKETS.find(b=>b.id===(d.suggestedScheduleBucketId??platformScheduleBucketId(d.platform)))?.localTime===i.time));
-   const block=(dispatch&&i.block==="Proposed time passed"?"":i.block)||(!config.enabled||config.timeZone!=="America/New_York"?"Scheduler unavailable":
+   const block=i.block||(!config.enabled||config.timeZone!=="America/New_York"?"Scheduler unavailable":
      !process.env.BLOB_READ_WRITE_TOKEN?"Media storage unavailable":!row||!target?"Refresh the proposal":
      !check?.binding?check?.status||"Verify account":existing?existing.state:occupied?"Time already reserved":
      Number(row.size)>maxUploadBytesForContentType(row.mime)?"Media too large":
@@ -46,8 +48,8 @@ export async function offers(digest:string,dispatch=false):Promise<Offer[]>{
    return {...data,token:checksum(Buffer.from(JSON.stringify([data,related.length])))};
  });
 }
-export async function schedule(digest:string,tokens:string[]){
- const selected=sameSelection(await offers(digest),tokens);
+export async function schedule(digest:string,tokens:string[],slots:Slot[]=[]){
+ const selected=sameSelection(await offers(digest,false,slots),tokens);
  const sql=db();
  const results=await sql.transaction([
    sql.query("select pg_advisory_xact_lock(hashtext('themela-draft-intake'))"),

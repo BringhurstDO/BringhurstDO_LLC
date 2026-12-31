@@ -1,5 +1,6 @@
 "use client";
 
+import type {Slot} from "@/lib/ops/studio-delivery";
 import {StudioHandoff} from "./studio-handoff";
 import {creativeFeedback,reasons} from "@/lib/ops/studio-feedback";
 import {proposalPlan} from "@/lib/ops/studio-proposals";
@@ -48,6 +49,11 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
   const current=packages.find(p=>p.digest===pkg?.digest);
   const previous=current&&packages.filter(p=>p.id===current.id&&p.revision<current.revision)
     .sort((a,b)=>b.revision-a.revision)[0];
+  const [times,setTimes]=useState<Record<string,Slot[]>>({});
+  const slots=current?times[current.digest]:undefined;
+  function changeTime(slot:Slot){
+    if(current)setTimes(old=>({...old,[current.digest]:[...(old[current.digest]??[]).filter(t=>t.draft!==slot.draft),slot]}));
+  }
   const historical=current&&!active.includes(current);
   const held=asset==="thursday"||multi||!!current&&Date.now()-current.received>=30*86400000;
   const issue=row?claimIssue(row.body,undefined,asset==="rename"):"";
@@ -140,7 +146,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
     </nav>
     <p>Each Monday (New York time), the next proposal becomes the badge week. {plan.remaining} more weeks in reserve.</p>
     <section className="rounded-xl border border-teal-200 bg-teal-50 p-4">
-      <StudioHandoff disabled={dirty||busy} refresh={refresh} proposal={current&&[...weekly,...following].includes(current)?current.digest:undefined}/>
+      <StudioHandoff disabled={dirty||busy} refresh={refresh} slots={slots} changeTime={changeTime} proposal={current&&[...weekly,...following,...earlier].includes(current)?current.digest:undefined}/>
       <p>Check the proposed account and time before sending. Skip sets this caption aside.</p>
       <details>
         <summary className="cursor-pointer font-semibold">Revision queue · {requests.length} captions</summary>
@@ -209,7 +215,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
         <button title={row.choice==="Revise"?undefined:"Ctrl or Command + Enter"} aria-keyshortcuts={row.choice==="Revise"?undefined:"Control+Enter Meta+Enter"} disabled={busy||!dirty||historical} onClick={()=>save()}>{row.choice==="Revise"?"Save and share request with Studio":"Save review"}</button>
         {dirty&&<button disabled={busy} onClick={()=>{setDirty(false);location.reload()}}>Discard and reload</button>}</div>
         {row.choice==="Keep"&&!dirty&&!historical&&<StudioHandoff key={pkg.digest+row.draft+row.version} single={row}
-          proposal={current&&[...weekly,...following].includes(current)?current.digest:undefined}
+          slots={slots} changeTime={changeTime} proposal={current&&[...weekly,...following,...earlier].includes(current)?current.digest:undefined}
           disabled={busy} refresh={refresh}/>}
       </section>
     </div>}

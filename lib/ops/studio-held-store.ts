@@ -9,7 +9,7 @@ export async function previewBatch(digest:string):Promise<Batch>{
   const plan=proposalPlan(packages,now);
   const p=packages.find(row=>row.digest===digest);
   if(!p||packages.some(q=>q.id===p.id&&q.revision>p.revision))throw Error("Superseded");
-  const week=plan.weekly.includes(p.id)?plan.start:plan.next.includes(p.id)?plan.nextStart:null;
+  const week=plan.weekly.includes(p.id)?plan.start:plan.next.includes(p.id)?plan.nextStart:plan.past.find(w=>w.id===p.id)?.start;
   if(!week)throw Error("Outside proposal");
   const sql=db();
   const [[pkg],rows]=await sql.transaction([
