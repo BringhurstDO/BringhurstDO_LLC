@@ -1,6 +1,6 @@
-import {slotsSchema} from "@/lib/ops/studio-delivery";
+import {slotSchema,slotsSchema} from "@/lib/ops/studio-delivery";
 import {z} from "zod";
-import {calendar,offers,schedule} from "@/lib/ops/studio-delivery-store";
+import {calendar,offers,schedule,reschedule} from "@/lib/ops/studio-delivery-store";
 import {db,hex} from "@/lib/ops/hosted-store";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store"};
@@ -12,6 +12,7 @@ export async function GET(request:Request){
 }
 const action=z.discriminatedUnion("action",[
  z.object({action:z.literal("schedule-and-publish"),digest:hex,slots:slotsSchema.default([]),tokens:z.array(hex).min(1).max(15)}).strict(),
+ slotSchema.pick({date:true,time:true}).extend({action:z.literal("reschedule"),token:hex}).strict(),
  z.object({action:z.literal("cancel"),token:hex}).strict()
 ]);
 export async function POST(request:Request){
@@ -22,6 +23,10 @@ export async function POST(request:Request){
  try{
    const body=action.parse(await request.json());
    if(body.action==="schedule-and-publish")await schedule(body.digest,body.tokens,body.slots);
+   else if(body.action==="reschedule"){
+    const issue=await reschedule(body.token,body.date,body.time);
+    if(issue)return Response.json({issue},{status:409,headers});
+   }
    else{
     const rows=await db().query("update themela_drafts.delivery set state='Cancelled',updated=now() where token=$1 and state='Scheduled' returning token",[body.token]);
     if(!rows.length)throw Error();

@@ -341,3 +341,7 @@
  .calendarWorkspace .planGroup .planTitle{font-size:12px}
  .calendarWorkspace .planGroup .planStatus{font-size:11px}
 }
+
+.planDetail button.movePost{background:#106860;color:white}
+.planDetail button:disabled{opacity:.55;cursor:default}
+.planDetail input[type=date]{min-width:0;max-width:100%;box-sizing:border-box}

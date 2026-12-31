@@ -12,12 +12,13 @@ import {z} from "zod";
 import {OPS_SCHEDULE_BUCKETS} from "./platform-schedule-defaults";
 import {zonedIso,zonedParts} from "./studio-week";
 
-export const slotsSchema=z.array(z.object({
+export const slotSchema=z.object({
   overrideVersion:z.number().int().positive().optional(),
   draft:z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
   date:z.string().date(),
   time:z.string().refine(t=>OPS_SCHEDULE_BUCKETS.some(b=>b.localTime===t))
-}).strict()).max(15).refine(a=>new Set(a.map(i=>i.draft)).size===a.length);
+}).strict();
+export const slotsSchema=z.array(slotSchema).max(15).refine(a=>new Set(a.map(i=>i.draft)).size===a.length);
 export type Slot=z.infer<typeof slotsSchema>[number];
 
 // Only an exact saved review can carry an operator acknowledgment into dispatch.
@@ -69,4 +70,18 @@ export function reviewQueue(digest:string,rows:{draft:string;choice:string}[],
     if(jobs.some(j=>j.item.digest===digest&&j.item.draft===row.draft&&onCalendar(j.state)))return [];
     return (row.choice==="Revise"||row.choice==="Skip")===aside?[index]:[];
   });
+}
+
+export function canReschedule(state:string){
+  return state==="Scheduled"||state==="Missed window";
+}
+
+// The operator is changing only the time. Never substitute a new review or account.
+export function samePost(job:Delivery,next:Offer){
+  const old=job.item;
+  return canReschedule(job.state)&&!next.block&&old.when!==next.when&&
+    old.digest===next.digest&&old.draft===next.draft&&old.version===next.version&&
+    old.body===next.body&&old.mediaHash===next.mediaHash&&old.intent===next.intent&&
+    old.accountId===next.accountId&&old.binding===next.binding&&old.target===next.target&&
+    old.overrideVersion===next.overrideVersion;
 }

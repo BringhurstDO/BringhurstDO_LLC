@@ -3,7 +3,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import {OPS_SCHEDULE_BUCKETS} from "@/lib/ops/platform-schedule-defaults";
 import {zonedParts} from "@/lib/ops/studio-week";
-import {onCalendar,nextWindow} from "@/lib/ops/studio-delivery";
+import {canReschedule,retime,onCalendar,nextWindow} from "@/lib/ops/studio-delivery";
 import type {Offer,Delivery,Slot} from "@/lib/ops/studio-delivery";
 import type {Receipt} from "@/lib/ops/studio-handoff";
 import {intents} from "@/lib/ops/studio-five";
@@ -46,6 +46,32 @@ function Summary({item:i,slots,changeTime}:{item:Offer}&Picker){
    <p className="whitespace-pre-wrap">{i.body}</p>
  </div>;
 }
+function MovePost({item,disabled,save,cancel}:{cancel:()=>void;item:Offer;disabled:boolean;save:(date:string,time:string)=>Promise<string>}){
+ const [open,setOpen]=useState(false);
+ const [date,setDate]=useState(item.date);
+ const [time,setTime]=useState(item.time);
+ const [error,setError]=useState("");
+ const same=date===item.date&&time===item.time;
+ const issue=!date?"Choose a date.":same?"Choose a different date or time.":retime(item,{draft:item.draft,date,time},Date.now()).block;
+ if(!open)return <><button className="movePost" type="button" disabled={disabled} onClick={()=>setOpen(true)}>Reschedule</button>
+   <button type="button" disabled={disabled} onClick={cancel}>Cancel schedule</button></>;
+ return <div className="grid min-w-0 gap-2 rounded-lg border p-2">
+   <label>New date<input className="block min-w-0 w-full rounded border p-1" type="date" disabled={disabled}
+     min={zonedParts(new Date().toISOString()).date} value={date} onChange={e=>{setDate(e.target.value);setError("")}}/></label>
+   <label>New York time<select className="block w-full rounded border p-1" disabled={disabled} value={time}
+     onChange={e=>{setTime(e.target.value);setError("")}}>
+     {OPS_SCHEDULE_BUCKETS.map(b=><option key={b.id} value={b.localTime}>{b.localTime}</option>)}
+   </select></label>
+   <span role="status">{error||issue||("Publish automatically on "+date+" at "+time+" ET. Caption, media and account stay the same.")}</span>
+   <button className="movePost" type="button" disabled={disabled||!!issue} onClick={async()=>{
+     const problem=await save(date,time);
+     setError(problem);
+     if(!problem)setOpen(false);
+   }}>Confirm reschedule</button>
+   <button type="button" disabled={disabled} onClick={()=>{setDate(item.date);setTime(item.time);setError("");setOpen(false)}}>Discard changes</button>
+ </div>;
+}
+
 export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,renderCalendar,single,slots,changeTime}:{
  onJobs?:(jobs:Delivery[])=>void;proposal?:string;disabled?:boolean;refresh?:number;renderCalendar?:(jobs:Delivery[]|undefined,controls:(job:Delivery)=>React.ReactNode)=>React.ReactNode;single?:{draft:string;version:number;body:string};
 }&Picker){
@@ -82,6 +108,24 @@ export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,renderCa
    },250);
    return ()=>{live=false;clearTimeout(timer)};
  },[onJobs,proposal,refresh,calendar,singleId,disabled,reload,selection,valid]);
+ async function move(item:Offer,date:string,time:string){
+   if(busy||disabled||loadFailed)return "Refresh the calendar.";
+   setBusy(true);setMessage("");
+   try{
+     const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},
+       body:JSON.stringify({action:"reschedule",token:item.token,date,time})});
+     const result=await response.json();
+     if(!response.ok)return result?.issue||"Check for a time conflict and refresh the calendar.";
+     const updated:Delivery[]=result;
+     if(!updated.some(j=>j.state==="Scheduled"&&j.item.digest===item.digest&&j.item.draft===item.draft&&
+       j.item.date===date&&j.item.time===time&&j.item.token!==item.token))throw Error();
+     setJobs(updated);
+     setMessage(item.account+" rescheduled for "+date+" at "+time+" ET.");
+     window.dispatchEvent(new Event("studio-calendar-updated"));
+     return "";
+   }catch{return "Could not confirm the change. Refresh the calendar before retrying."}
+   finally{setBusy(false);setReload(n=>n+1)}
+ }
  async function submit(items:Offer[],cancel?:string){
    if(disabled||busy)return;
    setBusy(true);setMessage("");
@@ -126,8 +170,8 @@ export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,renderCa
  if(renderCalendar)return <div id="studio-held">
    {loadFailed&&<p role="alert">Studio delivery status unavailable. The calendar may be incomplete or out of date. <button type="button" className="underline" onClick={()=>setReload(n=>n+1)}>Retry</button></p>}
    {message&&<p role="status">{message}</p>}
-   {renderCalendar(loadFailed?jobs??[]:jobs,({item,state})=>state==="Scheduled"?
-     <button type="button" disabled={busy||disabled||loadFailed} onClick={()=>submit([],item.token)}>Cancel schedule</button>:null)}
+   {renderCalendar(loadFailed?jobs??[]:jobs,job=>canReschedule(job.state)?<div className="grid gap-2">
+     <MovePost key={job.item.token} item={job.item} disabled={busy||disabled||loadFailed} save={(date,time)=>move(job.item,date,time)} cancel={()=>submit([],job.item.token)}/></div>:null)}
    {old.length>0&&<details className="opsFold mt-3"><summary>Previous holds · Never scheduled</summary>
      {old.map(r=><details key={r.batch.approval}><summary>{r.batch.week} · {r.state}</summary>
        {r.batch.items.map(i=><p key={i.draft}>{i.account} · {i.body}</p>)}</details>)}

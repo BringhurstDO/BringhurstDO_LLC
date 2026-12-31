@@ -5,7 +5,7 @@ import {previewBatch} from "./studio-held-store";
 import {checkDestinations} from "./studio-target-check";
 import {opsDashboardData} from "./mock-data";
 import {resolveAutopublishConfig} from "./autopublish-config";
-import {editorialReview,retime,type Slot,sameSelection,type Delivery,type Offer} from "./studio-delivery";
+import {canReschedule,samePost,editorialReview,retime,type Slot,sameSelection,type Delivery,type Offer} from "./studio-delivery";
 import {createDatabaseOpsPersistenceAdapter} from "./persistence-db";
 import {platformScheduleBucketId,OPS_SCHEDULE_BUCKETS} from "./platform-schedule-defaults";
 import {sanitizePublishableBody,reviewedStudioBody} from "./publishable-copy";
@@ -20,7 +20,7 @@ export async function calendar():Promise<Delivery[]>{
    from themela_drafts.delivery j order by due desc`);
  return rows.map(r=>({item:r.item,state:r.state,url:r.url,confirmedAt:r.confirmed_at??null}));
 }
-export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promise<Offer[]>{
+export async function offers(digest:string,dispatch=false,slots:Slot[]=[],movingToken?:string):Promise<Offer[]>{
  const [batch,status,history,rows]=await Promise.all([previewBatch(digest),checkDestinations(dispatch&&slots.some(s=>s.draft.endsWith("--x"))),dispatch?Promise.resolve([] as Delivery[]):calendar(),db().query(`
    select distinct on (r.draft) r.draft,r.version,a->>'mime' as mime,a->>'bytes' as size
    from themela_drafts.review r join themela_drafts.packages p using(digest)
@@ -39,8 +39,8 @@ export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promi
    const check=status.find(s=>s.intent===i.intent);
    const target=opsDashboardData.publicationTargets.find(t=>t.accountId===i.accountId);
    const related=history.filter(j=>j.item.packageId===batch.id&&j.item.draft===i.draft);
-   const existing=related.find(j=>!["Cancelled","Invalidated","Blocked"].includes(j.state));
-   const occupied=history.some(j=>j.item.accountId===i.accountId&&j.item.when===i.when&&!["Cancelled","Invalidated","Blocked"].includes(j.state))||
+   const existing=related.find(j=>j.item.token!==movingToken&&!["Cancelled","Invalidated","Blocked"].includes(j.state));
+   const occupied=history.some(j=>j.item.token!==movingToken&&j.item.accountId===i.accountId&&j.item.when===i.when&&!["Cancelled","Invalidated","Blocked"].includes(j.state))||
      records.some(r=>r.platformDrafts.some(d=>d.publicationTargetId===target?.id&&d.autopublishEnabled&&
      d.suggestedScheduledFor===i.date&&OPS_SCHEDULE_BUCKETS.find(b=>b.id===(d.suggestedScheduleBucketId??platformScheduleBucketId(d.platform)))?.localTime===i.time));
    const accountIssue=!check?.binding?check?.status||"Verify account":undefined;
@@ -80,4 +80,27 @@ export async function claim(token:string){
      where token=$1 and state='Scheduled' and due<=now() and due>now()-interval '15 minutes' and ${current} returning token`,[token])
  ]);
  return rows.length===1;
+}
+
+// Rotate the token so a worker that already read the old time cannot claim the new slot.
+// One guarded update leaves the original intact on a collision or a stale calendar.
+export async function reschedule(token:string,date:string,time:string){
+ const job=(await calendar()).find(j=>j.item.token===token);
+ if(!job||!canReschedule(job.state))return "Refresh the calendar. This post is no longer available to move.";
+ const old=job.item;
+ const slot={date,time,draft:old.draft,overrideVersion:old.overrideVersion};
+ const next=(await offers(old.digest,false,[slot],token)).find(i=>i.draft===old.draft);
+ if(!next||!samePost(job,next))return next?.block||"Check the original post and choose a different time.";
+ next.token=checksum(Buffer.from(JSON.stringify([token,next.token])));
+ const sql=db();
+ const [,rows]=await sql.transaction([
+   sql.query("select pg_advisory_xact_lock(hashtext('themela-draft-intake'))"),
+   sql.query(`update themela_drafts.delivery j set token=$2,due=$3::timestamptz,item=$4::jsonb,updated=now()
+     where token=$1 and state='Scheduled' and $3::timestamptz>clock_timestamp()
+       and ${current} and digest=$5 and draft=$6 and version=$7 and account=$8
+       and exists(select 1 from themela_drafts.review r where r.digest=j.digest and r.draft=j.draft
+         and r.version=j.version and r.choice='Keep' and r.body=j.item->>'body')
+     returning token`,[token,next.token,next.when,JSON.stringify(next),old.digest,old.draft,old.version,old.accountId])
+ ]);
+ return rows.length===1?null:"Refresh the calendar. The post or time changed.";
 }
