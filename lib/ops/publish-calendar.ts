@@ -144,10 +144,7 @@ export function buildPublishCalendarRows(
       const postStatus = post?.status ?? "not posted";
       const postedAt = post?.postedAt ?? post?.postedManuallyAt;
       const calendarDate =
-        draft.suggestedScheduledFor ||
-        (postStatus === "posted"
-          ? calendarDateFromPostedAt(postedAt)
-          : undefined);
+        postStatus === "posted" ? calendarDateFromPostedAt(postedAt) : draft.suggestedScheduledFor;
       const sanitizedBody = sanitizePublishableBody(draft.body, {
         title: draft.title || record.contentPackage.title,
       });

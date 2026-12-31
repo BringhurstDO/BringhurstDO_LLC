@@ -34,9 +34,11 @@ function Summary({item:i,slots,changeTime}:{item:Offer}&Picker){
    <p className="whitespace-pre-wrap">{i.body}</p>
  </div>;
 }
-export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,calendar=false,single,slots,changeTime}:{
- onJobs?:(jobs:Delivery[])=>void;proposal?:string;disabled?:boolean;refresh?:number;calendar?:boolean;single?:{draft:string;version:number;body:string};
+export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,renderCalendar,single,slots,changeTime}:{
+ onJobs?:(jobs:Delivery[])=>void;proposal?:string;disabled?:boolean;refresh?:number;renderCalendar?:(jobs:Delivery[]|undefined,controls:(job:Delivery)=>React.ReactNode)=>React.ReactNode;single?:{draft:string;version:number;body:string};
 }&Picker){
+ const calendar=Boolean(renderCalendar);
+ const [loadFailed,setLoadFailed]=useState(false);
  const [jobs,setJobs]=useState<Delivery[]>();
  const [old,setOld]=useState<Receipt[]>([]);
  const [choices,setChoices]=useState<Offer[]>();
@@ -57,7 +59,7 @@ export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,calendar
      return response.json();
    }
    if(!singleId){
-     read(path).then(data=>{if(live){setJobs(data);onJobs?.(data)}}).catch(()=>{if(live)setMessage("Refresh to check scheduled posts.")});
+     read(path).then(data=>{if(live){setLoadFailed(false);setJobs(data);onJobs?.(data)}}).catch(()=>{if(live){setLoadFailed(true);if(!calendar)setMessage("Refresh to check scheduled posts.")}});
      if(calendar)read("/ops/api/studio/handoff").then(data=>{if(live)setOld(data)}).catch(()=>{if(live)setMessage("Prior receipts unavailable.")});
    }
    const timer=setTimeout(()=>{
@@ -89,8 +91,16 @@ export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,calendar
      if(!singleId&&event instanceof CustomEvent&&event.detail)setMessage(event.detail+" scheduled for automatic publication.");
    };
    window.addEventListener("studio-calendar-updated",update);
-   return ()=>window.removeEventListener("studio-calendar-updated",update);
- },[singleId]);
+   if(calendar)window.addEventListener("focus",update);
+   const timer=calendar?window.setInterval(()=>{
+     if(!document.hidden&&!busy)setReload(n=>n+1);
+   },60000):undefined;
+   return ()=>{
+     window.removeEventListener("studio-calendar-updated",update);
+     window.removeEventListener("focus",update);
+     window.clearInterval(timer);
+   };
+ },[singleId,calendar,busy]);
  const current=choices?.filter(i=>!onCalendar(i.block)&&i.digest===proposal&&(!single||i.draft===single.draft&&i.version===single.version&&i.body===single.body));
  const ready=checking?[]:current?.filter(i=>!i.block)??[];
  const conflict=ready.some((i,n)=>ready.some((j,m)=>n!==m&&i.accountId===j.accountId&&i.when===j.when));
@@ -101,9 +111,19 @@ export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,calendar
    disabled={busy||disabled||conflict||!ready.length} onClick={()=>submit(ready)}>
    {busy?"Checking…":single?"Send to scheduler":"Send "+ready.length+" eligible posts to scheduler"}
  </button>;
- return <section id={calendar?"studio-held":undefined} className="grid gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-slate-900">
-   <strong>{calendar?"Themela publishing calendar":single?"Kept · Publication approval":"Weekly publishing"}</strong>
-   {!calendar&&<Link className="underline" href="/ops/content/calendar#studio-held">View publishing calendar</Link>}
+ if(renderCalendar)return <div id="studio-held">
+   {loadFailed&&<p role="alert">Studio delivery status unavailable. The calendar may be incomplete or out of date. <button type="button" className="underline" onClick={()=>setReload(n=>n+1)}>Retry</button></p>}
+   {message&&<p role="status">{message}</p>}
+   {renderCalendar(loadFailed?jobs??[]:jobs,({item,state})=>state==="Scheduled"?
+     <button type="button" disabled={busy||disabled||loadFailed} onClick={()=>submit([],item.token)}>Cancel schedule</button>:null)}
+   {old.length>0&&<details className="opsFold mt-3"><summary>Previous holds · Never scheduled</summary>
+     {old.map(r=><details key={r.batch.approval}><summary>{r.batch.week} · {r.state}</summary>
+       {r.batch.items.map(i=><p key={i.draft}>{i.account} · {i.body}</p>)}</details>)}
+   </details>}
+ </div>;
+ return <section className="grid gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-slate-900">
+   <strong>{single?"Kept · Publication approval":"Weekly publishing"}</strong>
+   <Link className="underline" href="/ops/content/calendar#studio-held">View publishing calendar</Link>
    {proposal&&!disabled&&<>
      <p>Sending authorizes automatic publication at the displayed New York time. No further approval is required.</p>
      {!valid?<p>Choose a date for each post.</p>:checking?<p>Checking accounts and times…</p>:conflict?<p>Choose different times for posts on the same account.</p>:null}
@@ -115,14 +135,5 @@ export function StudioHandoff({onJobs,proposal,disabled=false,refresh=0,calendar
    {!calendar&&!single&&jobs?.some(j=>["Missed window","Check provider","Blocked"].includes(j.state))&&
      <p>Check the publishing calendar for delivery issues.</p>}
    <p role="status">{message}</p>
-   {!single&&jobs?.length===0&&calendar&&<p>No Studio posts on this calendar.</p>}
-   {calendar&&jobs?.map(({item,state})=><details key={item.token} className="bg-white p-3">
-     <summary>{state} · {item.date} {item.time} ET · {intents[item.intent]} · {item.file}</summary>
-     <Summary item={item}/>
-     {["Scheduled","Missed window"].includes(state)&&<button disabled={busy||disabled} onClick={()=>submit([],item.token)}>Cancel schedule</button>}
-     {state==="Check provider"&&<p>Check the destination before retrying. Delivery could not be confirmed.</p>}
-   </details>)}
-   {old.map(r=><details key={r.batch.approval}><summary>Previous hold · {r.batch.week} · {r.state} · Never scheduled</summary>
-     {r.batch.items.map(i=><p key={i.draft}>{i.account} · {i.body}</p>)}</details>)}
  </section>;
 }

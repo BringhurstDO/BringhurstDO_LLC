@@ -246,3 +246,98 @@
 .opsCanvas .calendarEntry span svg{flex:none}
 .opsCanvas .calendarEntry{scroll-margin-top:90px}
 @media(min-width:1024px) and (max-width:1180px){.calendarDay{padding:4px}.calendarEntry{padding:5px}.calendarDay time{font-size:11px}}
+
+/* One publishing plan for Studio deliveries and saved packages */
+.calendarWorkspace #studio-held{scroll-margin-top:78px;min-width:0}
+.calendarWorkspace>.grid{gap:14px}
+.masterFilters,.planFilters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.masterFilters{background:var(--paper);padding:12px 18px;border-radius:15px;border:1px solid var(--line);gap:12px 20px}
+.masterFilters label:first-child{display:flex;align-items:center;gap:9px}
+.masterFilters label{align-self:center}
+.masterFilters p{margin:0 0 0 auto;color:var(--muted)}
+.masterFilters select{min-width:110px}
+.calendarViews .viewNote{font-size:12px;margin:10px 0}
+.planFilters{gap:6px}
+.planFilters button,.nextDelivery,.planDetail button{cursor:pointer;background:var(--paper);color:var(--muted);border:1px solid var(--line);padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600}
+.planFilters button[aria-pressed=true]{color:#fff;background:#122f46;border-color:#122f46}
+.planFilters button b{font-variant-numeric:tabular-nums;margin-left:5px}
+.planFilters button:hover,.planItem>button:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+.nextDelivery{width:100%;background:var(--tint);color:var(--accent);text-align:left;margin:2px 0 14px;line-height:1.6}
+.planGroup{margin-top:22px}
+.planGroup h3{font-size:16px;font-weight:650;letter-spacing:-.02em;margin-bottom:9px}
+.planItem{min-width:0}
+.planItem>button{cursor:pointer;width:100%;text-align:left;color:inherit;border:1px solid var(--line);border-left:5px solid var(--brand);border-radius:12px;background:color-mix(in srgb,var(--brand) 5%,var(--paper));padding:14px;display:grid;gap:6px;align-items:center}
+.planGroup .planItem>button{grid-template-columns:minmax(0,1fr) auto}
+.planGroup .planItem+.planItem{margin-top:8px}
+.planIdentity{display:flex;align-items:center;gap:9px;min-width:0;font-size:14px}
+.planIdentity b,.planTitle{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;min-width:0}
+.planBrand,.planTitle{font-size:13px;color:var(--muted)}
+.planBrand{font-weight:600}
+.planStatus{font-size:12px;font-weight:700;border-radius:7px;background:#e6ecf0;color:#2a445c;padding:4px 8px;width:fit-content}
+.planGroup .planStatus{grid-column:2;grid-row:1;justify-self:end}
+.planItem[data-group=Pending] .planStatus{background:#dcecff;color:#114e9b}
+.planItem[data-group=Published] .planStatus{color:#075743;background:#c8f4e3}
+.planItem[data-group=Attention] .planStatus{color:#892c0d;background:#ffe3ca}
+.planItem time{font-size:13px;font-weight:620;font-variant-numeric:tabular-nums}
+.planGroup time{grid-column:2;grid-row:2;text-align:right}
+.planGroup .planTitle{grid-column:1/-1}
+.planItem img{max-width:86px;max-height:56px;border-radius:7px}
+.planGroup img{grid-column:2;grid-row:3;justify-self:end}
+.planGroup button:has(img) .planTitle{grid-column:1;grid-row:3}
+.planDetail{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px;font-size:14px;line-height:1.6}
+.planDetail p{margin:8px 0}
+.planDetail a{text-decoration:underline;color:var(--accent)}
+.planDetail button{background:#fff2ed;color:#8f3212}
+.platformIcon{font:700 18px/1 Arial,sans-serif;display:inline-grid;place-items:center;flex:none;background:#426578;color:#fff;width:27px;height:27px;border-radius:7px}
+.platformIcon[data-platform=LinkedIn]{background:#0a66c2;letter-spacing:-1px}
+.platformIcon[data-platform=Facebook]{background:#1267e7;font-size:23px;padding-top:4px}
+.platformIcon[data-platform=Instagram]{background:linear-gradient(40deg,#ec922a,#d91d69 46%,#6541c7)}
+.platformIcon[data-platform=X]{background:#131519}
+.calendarDay .planItem{margin-top:7px}
+.calendarDay .planItem>button{padding:7px;gap:5px;border-radius:7px;border-left-width:3px}
+.calendarDay .planItem :is(time,.planStatus,.planTitle,.planBrand,.planIdentity){font-size:11px;white-space:normal;line-height:1.35}
+.calendarDay .planTitle{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.calendarDay .planStatus{padding:3px 5px}
+.calendarDay .planIdentity{flex-wrap:wrap;gap:5px}
+.calendarDay .planIdentity b{white-space:normal}
+.calendarDay .planDetail{padding:6px;font-size:12px}
+.calendarDay .planDetail button{padding:5px}
+@media(max-width:760px){
+  .masterFilters{padding:10px 12px;justify-content:space-between;gap:6px}
+  .masterFilters p{margin:0}
+  .planFilters button{font-size:12px;padding:8px}
+  .planGroup .planItem>button{padding:11px;gap:7px;grid-template-columns:minmax(0,1fr) auto}
+  .planGroup .planBrand,.planGroup time{grid-column:1/-1;text-align:left;grid-row:auto}
+  .planGroup button:has(img) .planTitle{grid-row:4}
+  .planGroup img{grid-row:4}
+  .planGroup .planStatus{max-width:100px;text-align:center}
+  .planIdentity b{white-space:normal;line-height:1.25}
+  .calendarDay .planItem>button{grid-template-columns:minmax(0,1fr) auto;padding:10px}
+  .calendarDay .planStatus{grid-column:2;grid-row:1;max-width:90px}
+  .calendarDay .planItem :is(time,.planBrand,.planTitle,img){grid-column:1/-1;font-size:13px}
+  .calendarDay .planItem .planIdentity{font-size:14px}
+}
+.calendarWorkspace>h1{font-size:clamp(26px,3vw,34px);font-weight:650;line-height:1.25;padding-top:20px}
+.calendarWorkspace .masterFilters{background:none;border:0;padding:0}
+.calendarWorkspace .masterFilters p{margin:0;font-size:12px}
+.calendarWorkspace .nextDelivery{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;padding:12px 16px;font-size:14px}
+.calendarWorkspace .nextDelivery strong{font-weight:700}
+.calendarWorkspace .planGroup h3{margin-bottom:7px}
+.calendarWorkspace .calendarViews{padding-top:16px}
+@media(max-width:760px){
+ .calendarWorkspace,.calendarWorkspace>.grid{gap:10px}
+ .calendarWorkspace>h1{padding-top:14px}
+ .calendarWorkspace .masterFilters{gap:4px 12px}
+ .calendarWorkspace .masterFilters p{margin-left:auto;font-size:11px}
+ .calendarWorkspace .calendarTop h2{display:none}
+ .calendarWorkspace .calendarTop{margin-bottom:9px}
+ .calendarWorkspace .calendarTop>div:has([aria-pressed]){display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+ .calendarWorkspace .calendarViews{padding:10px}
+ .calendarWorkspace .planGroup{margin-top:15px}
+ .calendarWorkspace .nextDelivery{padding:10px 12px;margin:0 0 10px}
+ .calendarWorkspace .planGroup .planItem>button{gap:4px 6px}
+ .calendarWorkspace .planGroup .planBrand{grid-row:2;grid-column:1;font-size:12px}
+ .calendarWorkspace .planGroup time{grid-row:3;grid-column:1/-1;font-size:13px}
+ .calendarWorkspace .planGroup .planTitle{font-size:12px}
+ .calendarWorkspace .planGroup .planStatus{font-size:11px}
+}

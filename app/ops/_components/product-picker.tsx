@@ -12,7 +12,7 @@ export function ProductPicker({product}:{product:Product}){
   const scope:Record<string,string>={
     "/ops":"Content totals only · health is global",
     "/ops/content":"Saved packages",
-    "/ops/content/calendar":"Drafts only · scheduling settings are global",
+    "/ops/content/calendar":"Studio and content packages · New York time",
     "/ops/metrics":"Social performance · imports and refresh cover all products",
     "/ops/projects":"Project health",
     "/ops/studio":"Studio collections are Themela Health only",

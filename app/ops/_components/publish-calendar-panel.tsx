@@ -1,5 +1,9 @@
 "use client";
-import {CalendarViews,calendarCardId} from "./calendar-views";
+import {CalendarViews} from "./calendar-views";
+import {StudioHandoff} from "./studio-handoff";
+import type {Delivery} from "@/lib/ops/studio-delivery";
+import {calendarCardId,easternTime,packageEntries,studioEntry,studioPlatform} from "@/lib/ops/master-calendar";
+import {calendarDateFromPostedAt} from "@/lib/ops/publish-calendar";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -29,7 +33,7 @@ import {
   filterPublishCalendarRows,
   formatScheduledPublishLabel,
   groupPublishCalendarRows,
-  localCalendarDate,
+  postedLookbackStartDate,
   POSTED_CALENDAR_LOOKBACK_DAYS,
   type PublishCalendarRow,
   type PublishCalendarTiming,
@@ -67,6 +71,7 @@ import type {
 
 import {productView,type Product} from "@/lib/ops/product-view";
 type PublishCalendarPanelProps = {
+  hosted?:boolean;
   product?:Product;
   initialIncludePosted?:boolean;
   initialPackageId?: string;
@@ -155,7 +160,7 @@ function isContentPackageRecord(value: unknown): value is OpsContentPackageRecor
 }
 
 export function PublishCalendarPanel({
-  product="all", initialIncludePosted=false,
+  hosted=false,product="all", initialIncludePosted=false,
   initialPackageId = "",
   initialRecords,
   publicationTargets,
@@ -169,7 +174,10 @@ export function PublishCalendarPanel({
   const [platformFilter, setPlatformFilter] = useState<PublicationPlatform | "all">(
     "all",
   );
-  const [includePosted, setIncludePosted] = useState(initialIncludePosted);
+  const [includePosted,setIncludePosted]=useState(true);
+  const [loadingPackages,setLoadingPackages]=useState(true);
+  const showStudio=hosted&&!focusPackageId&&(product==="all"||product==="syncsoap");
+  const today=calendarDateFromPostedAt(new Date().toISOString())!;
   const [linkedinStatus, setLinkedinStatus] =
     useState<SocialConnectionsStatusResponse | null>(null);
   const [xStatus, setXStatus] = useState<SocialConnectionsStatusResponse | null>(
@@ -259,7 +267,7 @@ export function PublishCalendarPanel({
         if (isMounted) {
           setIssues(["Stored content packages could not be loaded."]);
         }
-      }
+      } finally { if(isMounted)setLoadingPackages(false); }
     }
 
     void loadStoredPackages();
@@ -402,9 +410,9 @@ export function PublishCalendarPanel({
   );
 
   const calendarRows = useMemo(() => {
-    const rows = buildPublishCalendarRows(productView(records,product));
+    const rows = buildPublishCalendarRows(productView(records,product),{today});
     const filtered = filterPublishCalendarRows(rows, {
-      includePosted,
+      includePosted,today,
       includeOlderPosts: initialIncludePosted && Boolean(focusPackageId),
       platform: platformFilter,
     });
@@ -414,7 +422,7 @@ export function PublishCalendarPanel({
     }
 
     return filtered.filter((row) => row.contentPackageId === focusPackageId);
-  }, [focusPackageId, includePosted, initialIncludePosted, platformFilter, records, product]);
+  }, [focusPackageId, includePosted, initialIncludePosted, platformFilter, records, product,today]);
 
   const todayRows = useMemo(
     () => calendarRows.filter((row) => row.timing === "today"),
@@ -1284,9 +1292,8 @@ export function PublishCalendarPanel({
               </p>
               <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
                 <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                {formatScheduledPublishLabel(row.calendarDate, {
-                  posted: true,
-                })}
+                {formatScheduledPublishLabel(row.calendarDate,{posted:true})}
+                {easternTime(row.postedAt)&&" · "+easternTime(row.postedAt)+" ET"}
               </p>
             </div>
           </div>
@@ -1629,8 +1636,93 @@ export function PublishCalendarPanel({
     );
   }
 
+  function master(jobs?:Delivery[],controls?:(job:Delivery)=>React.ReactNode){
+    const studio=(jobs??[]).filter(job=>platformFilter==="all"||studioPlatform(job.item.intent)===platformFilter)
+      .map(studioEntry).filter(e=>e.group!=="Published"||(includePosted&&(!e.date||e.date>=postedLookbackStartDate(today))));
+    const packages=packageEntries(calendarRows,records,autopublishStatus?.enabled);
+    return <CalendarViews key={product+platformFilter+String(includePosted)+focusPackageId} entries={[...studio,...packages]} today={today}
+      loading={loadingPackages||(showStudio&&jobs===undefined)} controls={controls}/>;
+  }
+
   return (
     <div className="grid gap-6">
+      <div className="masterFilters">
+            <label className="grid gap-1 text-xs font-semibold text-slate-600">
+              Platform
+              <select
+                value={platformFilter}
+                onChange={(event) =>
+                  setPlatformFilter(event.target.value as PublicationPlatform | "all")
+                }
+                className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
+              >
+                <option value="all">All</option>
+                {Array.from(new Set([...platforms,...(showStudio?["LinkedIn","Instagram","Facebook","X"]:[])])).map((platform) => (
+                  <option key={platform} value={platform}>
+                    {platform}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex h-9 items-center gap-2 self-end text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={includePosted}
+                onChange={(event) => setIncludePosted(event.target.checked)}
+              />
+              Show published
+            </label>
+          {includePosted ? (
+            <p className="mt-2 text-xs text-slate-500">
+              {initialIncludePosted && focusPackageId
+                ? "Showing the full posting history for this package."
+                : `Published · Last ${POSTED_CALENDAR_LOOKBACK_DAYS} days`}
+            </p>
+          ) : null}
+      </div>
+      {issues.length > 0 ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="h-4 w-4" aria-hidden />
+            Issues
+          </div>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {issues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {message ? (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <CheckCircle2 className="h-4 w-4" aria-hidden />
+            {message}
+          </div>
+        </div>
+      ) : null}
+
+      {focusPackageId ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+          <p>
+            Showing drafts from saved package{" "}
+            <span className="font-mono text-xs">{focusPackageId}</span>.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFocusPackageId("")}
+            className="inline-flex h-8 items-center rounded-md border border-sky-300 bg-white px-3 text-xs font-semibold text-sky-900 hover:bg-sky-100"
+          >
+            Show all packages
+          </button>
+        </div>
+      ) : null}
+
+      {showStudio?<StudioHandoff renderCalendar={master}/>:master()}
+      <details className="opsFold">
+        <summary>Publishing settings · Package scheduler {autopublishStatus?.enabled?"enabled":autopublishStatus?"disabled":"unverified"}</summary>
       <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -1724,88 +1816,18 @@ export function PublishCalendarPanel({
               </button>
             ) : null}
 
-            <label className="grid gap-1 text-xs font-semibold text-slate-600">
-              Platform
-              <select
-                value={platformFilter}
-                onChange={(event) =>
-                  setPlatformFilter(event.target.value as PublicationPlatform | "all")
-                }
-                className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
-              >
-                <option value="all">All</option>
-                {platforms.map((platform) => (
-                  <option key={platform} value={platform}>
-                    {platform}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="flex h-9 items-center gap-2 self-end text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={includePosted}
-                onChange={(event) => setIncludePosted(event.target.checked)}
-              />
-              Show posted
-            </label>
           </div>
-          {includePosted ? (
-            <p className="mt-2 text-xs text-slate-500">
-              {initialIncludePosted && focusPackageId
-                ? "Showing the full posting history for this package."
-                : `Showing the last ${POSTED_CALENDAR_LOOKBACK_DAYS} days. Older posts remain in Analytics.`}
-            </p>
-          ) : null}
         </div>
       </section>
 
-      {issues.length > 0 ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-          <div className="flex items-center gap-2 font-semibold">
-            <AlertTriangle className="h-4 w-4" aria-hidden />
-            Issues
-          </div>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {issues.map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {message ? (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-          <div className="flex items-center gap-2 font-semibold">
-            <CheckCircle2 className="h-4 w-4" aria-hidden />
-            {message}
-          </div>
-        </div>
-      ) : null}
-
-      {focusPackageId ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-          <p>
-            Showing drafts from saved package{" "}
-            <span className="font-mono text-xs">{focusPackageId}</span>.
-          </p>
-          <button
-            type="button"
-            onClick={() => setFocusPackageId("")}
-            className="inline-flex h-8 items-center rounded-md border border-sky-300 bg-white px-3 text-xs font-semibold text-sky-900 hover:bg-sky-100"
-          >
-            Show all packages
-          </button>
-        </div>
-      ) : null}
-
-      <CalendarViews rows={calendarRows} records={records} today={localCalendarDate()}/>
+      </details>
+      {calendarRows.length>0&&<details className="opsFold packageAgenda" open={!!focusPackageId}>
+        <summary>Package editing and publication details · {calendarRows.length}</summary>
       {todayRows.length > 0 ? (
         <section className="rounded-lg border border-amber-200 bg-amber-50 p-5 shadow-sm">
           <h2 className="flex items-center gap-2 font-sans text-base font-semibold text-amber-950">
             <Megaphone className="h-4 w-4" aria-hidden />
-            Today — {formatCalendarDateWithWeekday(localCalendarDate())} —{" "}
+            Today — {formatCalendarDateWithWeekday(today)} —{" "}
             {todayRows.length} draft
             {todayRows.length === 1 ? "" : "s"} ready to review
           </h2>
@@ -1817,25 +1839,7 @@ export function PublishCalendarPanel({
             ))}
           </div>
         </section>
-      ) : (
-        <section className="rounded-lg border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">
-          <div className="flex items-center gap-2 font-semibold text-slate-800">
-            <Clock3 className="h-4 w-4" aria-hidden />
-            Nothing scheduled for today
-          </div>
-          <p className="mt-2">
-            Create a series at{" "}
-            <Link href="/ops/content/series" className="font-semibold underline">
-              Split Series
-            </Link>{" "}
-            or assign dates in{" "}
-            <Link href="/ops/content/new" className="font-semibold underline">
-              New Content Package
-            </Link>
-            .
-          </p>
-        </section>
-      )}
+      ) : null}
 
       {overdueRows.length > 0 ? (
         <section className="rounded-lg border border-red-200 bg-red-50/60 p-5 shadow-sm">
@@ -1891,11 +1895,7 @@ export function PublishCalendarPanel({
         </section>
       ))}
 
-      {calendarRows.length === 0 ? (
-        <section className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-          {records.length?"No drafts match these filters. Check the selected product, package, platform and Show posted setting.":"No calendar drafts yet. Save a content package or series split first."}
-        </section>
-      ) : null}
+      </details>}
     </div>
   );
 }

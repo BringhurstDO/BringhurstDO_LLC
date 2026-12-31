@@ -14,11 +14,11 @@ import {maxUploadBytesForContentType} from "./ops-media-kind";
 const current=`not exists(select 1 from themela_drafts.packages p where p.package=j.package and p.digest<>j.digest and p.revision>(select revision from themela_drafts.packages where digest=j.digest))
   and j.version=(select max(version) from themela_drafts.review where digest=j.digest and draft=j.draft)`;
 export async function calendar():Promise<Delivery[]>{
- const rows=await db().query(`select item,url,case when state='Scheduled' and not (${current}) then 'Invalidated'
+ const rows=await db().query(`select item,url,case when state='Published' then updated end as confirmed_at,case when state='Scheduled' and not (${current}) then 'Invalidated'
    when state='Sending' and updated<now()-interval '15 minutes' then 'Check provider'
    when state='Scheduled' and due<now()-interval '15 minutes' then 'Missed window' else state end as state
    from themela_drafts.delivery j order by due desc`);
- return rows.map(r=>({item:r.item,state:r.state,url:r.url}));
+ return rows.map(r=>({item:r.item,state:r.state,url:r.url,confirmedAt:r.confirmed_at??null}));
 }
 export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promise<Offer[]>{
  const [batch,status,history,rows]=await Promise.all([previewBatch(digest),checkDestinations(dispatch&&slots.some(s=>s.draft.endsWith("--x"))),dispatch?Promise.resolve([] as Delivery[]):calendar(),db().query(`
