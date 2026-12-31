@@ -8,7 +8,7 @@
     "dev:turbopack": "next dev --turbopack -p 3002",
     "dev:fresh": "npm run clean && next dev -p 3002",
     "dev:webpack": "next dev -p 3002",
-    "build": "node scripts/manager-rollout.mjs && next build --turbopack",
+    "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node db/migrate.mjs",

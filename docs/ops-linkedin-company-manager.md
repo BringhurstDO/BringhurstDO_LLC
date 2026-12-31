@@ -1,9 +1,14 @@
-# BringhurstDO Manager — Company Page integration (local implementation)
+# BringhurstDO Manager — Company Page integration
 
-**Status:** implementation only; no deployment, production database migration,
-OAuth against LinkedIn, live publication or scheduling was performed. Requires
-operator review, separate credentials, authorized connection, a test database
-verification and an explicit deployment decision.
+## Production rollout on 2026-12-31
+
+Migration 0005 ran in a production transaction. The rollout verified both
+tables and the unique index with Company Page publishing disabled. The
+temporary migration step was removed from subsequent builds. The production
+callback and Blob hostname were checked in Vercel. LinkedIn consent, Page
+association and read-only connectivity still require operator verification
+at https://www.bringhurstdo.com/ops/accounts#linkedin. Keep publishing off
+during Development Tier testing.
 
 ## Operator setup
 
@@ -185,7 +190,7 @@ responses and mocked Neon transport; no live calls). Also run existing
 `check-hashtag-pipeline.ts`, `check-studio-delivery.ts`, `check-delivery.ts`,
 `check-studio-held.ts`, `check-social-media-normalization.ts`,
 and `check-media-upload.ts` through `node --conditions=react-server --import tsx scripts/<name>`.
-Run `npx tsc --noEmit` and targeted lint. The migration and exact SQL statements were applied only to an isolated,
+Run `npx tsc --noEmit` and targeted lint. The migration and exact SQL statements were tested locally in an isolated,
 throwaway PostgreSQL WASM instance. Verify again against a separate native
 Postgres/Neon test database for network/concurrent client behavior, exercise UI and test actual OAuth /
 Page role scope response without creating a post, then request Standard.
@@ -216,5 +221,4 @@ when implemented. No analytics polling or collection was activated.
   warnings in content-package-builder; no lint errors).
 - BLOCKED: production-format local Next build failed fetching the existing
   Geist, Geist Mono and Playfair Display Google Fonts from the restricted
-  execution environment. No source/font substitution was made. Repeat with
-  normal network access before any deployment.
+  execution environment. No source/font substitution was made. The production build runs separately on Vercel.
