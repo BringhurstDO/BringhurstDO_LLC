@@ -159,3 +159,13 @@ export function draftHasLegacyTemplateArtifacts(body: string) {
     STRIP_LINE_PATTERNS.some((pattern) => pattern.test(body))
   );
 }
+
+// Validate the rest of the caption with the ordinary publishing rules.
+// Permit one standalone homepage URL, including before a disclosure.
+export function studioFacebookBody(body:string){
+  const link=/(?<!\S)https:\/\/themelahealth\.com\/?(?=\s|$)/;
+  const masked=body.replace(link,"Themela homepage");
+  if(masked!==body && body.replace(link,"").trim() &&
+     sanitizePublishableBody(masked)===masked && !containsPublishableArtifact(masked))return body;
+  return sanitizePublishableBody(body);
+}

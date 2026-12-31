@@ -3,6 +3,7 @@ import "server-only";
 import {
   containsPublishableArtifact,
   sanitizePublishableBody,
+  studioFacebookBody,
 } from "@/lib/ops/publishable-copy";
 import {
   getReadyInstagramPublishConnection,
@@ -50,6 +51,7 @@ export type MetaDraftPublishInput = {
   publishingProjectId?: OpsProjectId;
   sourceProjectId?: OpsProjectId;
   title?: string;
+  studioFacebook?: boolean;
   trigger: "autopublish" | "manual";
   requiredHashtags?: string[];
   socialMentions?: OpsSocialMention[];
@@ -358,7 +360,7 @@ export async function publishMetaDraft(
   let sanitizedBody: string;
   try {
     sanitizedBody = appendRequiredSocialMetadata({
-      body: sanitizePublishableBody(input.body),
+      body: input.studioFacebook ? studioFacebookBody(input.body) : sanitizePublishableBody(input.body),
       hashtags: input.requiredHashtags,
       mentions: input.socialMentions,
       platform: "Facebook",
@@ -371,6 +373,10 @@ export async function publishMetaDraft(
         message: error instanceof Error ? error.message : "Invalid social metadata.",
       },
     };
+  }
+
+  if (input.studioFacebook && sanitizedBody !== input.body) {
+    return { ok:false, error:{code:"body_invalid",message:"Studio caption changed during formatting."} };
   }
 
   if (!sanitizedBody.trim()) {
