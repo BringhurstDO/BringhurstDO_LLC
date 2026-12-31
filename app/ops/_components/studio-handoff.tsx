@@ -29,7 +29,7 @@ function Summary({item:i,slots,changeTime}:{item:Offer}&Picker){
    {i.block&&i.block!==i.accountIssue&&<strong className="block text-amber-900">{i.block}</strong>}
    {editable&&i.accountIssue&&<div className="my-2 rounded-lg bg-amber-50 p-3 text-amber-950">
      <p>{i.accountIssue==="No stored connection"?intents[i.intent]+" is not connected.":i.accountIssue}</p>
-     <Link className="font-semibold underline" href={i.intent.endsWith("linkedin")?"/ops/accounts#linkedin":"/ops/accounts"} target="_blank" rel="noopener">Open account setup</Link>
+     <Link className="font-semibold underline" href={i.intent.endsWith("linkedin")?"/ops/accounts#linkedin":i.intent==="facebook"||i.intent==="instagram"?"/ops/accounts#meta":"/ops/accounts"} target="_blank" rel="noopener">Open account setup</Link>
    </div>}
    <p className="whitespace-pre-wrap">{i.body}</p>
  </div>;

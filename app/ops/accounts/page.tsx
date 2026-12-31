@@ -168,6 +168,7 @@ export default async function OpsAccountsPage({
             connectError={xConnectError}
             connectResult={xConnectResult}
           />
+          <div id="meta" className="scroll-mt-24">
           <MetaConnectPanel
             connectError={metaConnectError}
             connectErrorAccount={metaConnectErrorAccount}
@@ -177,6 +178,7 @@ export default async function OpsAccountsPage({
             connectResultCount={metaConnectResultCount}
             connectSkippedCount={metaConnectSkippedCount}
           />
+          </div>
 
         <details className="opsFold"><summary>Publishing permissions and readiness</summary>
         <OpsPanel

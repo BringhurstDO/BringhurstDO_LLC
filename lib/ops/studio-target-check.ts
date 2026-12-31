@@ -4,7 +4,8 @@ import {loadSocialConnection,decryptAccessToken} from "./social-connections-db";
 import {resolveLinkedInConfig} from "./linkedin-config";
 import {resolveAuthorUrn} from "./linkedin-client";
 import {META_GRAPH_URL} from "./meta-client";
-import {resolveMetaConfig} from "./meta-config";
+import {verifyStudioMeta} from "./studio-meta";
+import {findLinkedFacebookPageAccount,resolveMetaConfig} from "./meta-config";
 import {resolveXConfig} from "./x-config";
 import {resolveAuthorIdentity} from "./x-client";
 import {resolveFive} from "./studio-five";
@@ -23,6 +24,28 @@ export async function checkDestinations(){
   const report=(status:string,binding="")=>({intent,status,binding});
   if(!mappings.find(m=>m.intent===intent)?.name)return report("Ambiguous mapping");
   try{
+    if(platform==="Meta"){
+      const c=resolveMetaConfig();
+      if(!c.ok)return report("Meta configuration unavailable");
+      const accounts=c.config.accounts.filter(a=>a.accountId===id);
+      const account=accounts[0];
+      if(accounts.length!==1||account.kind!==(intent==="instagram"?"instagram_business":"facebook_page"))
+        return report("Check configured Meta destination");
+      const page=intent==="instagram"?findLinkedFacebookPageAccount(c.config,account):account;
+      if(!page?.pageId||page.accountId!=="account-syncsoap-facebook"||!/^\d+$/.test(page.pageId)||
+        c.config.accounts.filter(a=>a.kind==="facebook_page"&&a.pageId===page.pageId).length!==1)
+        return report("Check linked Facebook Page configuration");
+      const stored=await loadSocialConnection("Meta",page.accountId);
+      if(!stored)return report("Connect the linked Facebook Page");
+      if(stored.platform!=="Meta"||stored.accountId!==page.accountId||stored.authorUrn!==page.pageId)
+        return report("Facebook Page identity mismatch");
+      if(!(Date.parse(stored.expiresAt)>Date.now()+300000))return report("Facebook Page connection expired or expiry unavailable");
+      const url=new URL(META_GRAPH_URL+"/"+page.pageId);
+      url.searchParams.set("fields",intent==="instagram"?"id,instagram_business_account{id,username}":"id,name");
+      const response=await fetch(url,{headers:{Authorization:"Bearer "+decryptAccessToken(stored)},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
+      if(!response.ok)return report("Could not verify "+(intent==="instagram"?"the linked Instagram profile":"the Facebook Page")+" with Meta");
+      return {intent,...verifyStudioMeta(account,page,stored.authorUrn,stored.scopes,await response.json())};
+    }
     const r=await loadSocialConnection(platform,id);
     if(!r)return report("No stored connection");
     if(r.accountId!==id||r.platform!==platform)return report("Identity mismatch");
@@ -37,17 +60,6 @@ export async function checkDestinations(){
       if(intent==="brand-linkedin")return report("Check organization administrator rights · "+permission);
       if(accounts[0].authorType!=="member"||r.authorType!=="member")return report("Personal profile mismatch");
       return identity((await resolveAuthorUrn(accounts[0],decryptAccessToken(r))).authorUrn===r.authorUrn);
-    }
-    if(platform==="Meta"){
-      const c=resolveMetaConfig();
-      const accounts=c.ok?c.config.accounts.filter(a=>a.accountId===id):[];
-      const expected=intent==="instagram"?accounts[0]?.instagramBusinessAccountId:accounts[0]?.pageId;
-      if(accounts.length!==1||!expected||r.authorUrn!==expected||!/^\d+$/.test(expected))return report("Check configured page or business profile");
-      const response=await fetch(META_GRAPH_URL+"/"+expected+"?fields=id,name",{headers:{Authorization:"Bearer "+decryptAccessToken(r)},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
-      if(!response.ok)return report("Provider verification unavailable");
-      const data=await response.json();
-      if(!/themela/i.test(data.name??""))return report("Check legacy profile branding · "+permission);
-      return identity(data.id===expected);
     }
     const c=resolveXConfig();
     const accounts=c.ok?c.config.accounts.filter(a=>a.accountId===id):[];

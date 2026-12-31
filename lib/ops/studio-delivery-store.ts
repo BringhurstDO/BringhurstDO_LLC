@@ -45,7 +45,7 @@ export async function offers(digest:string,dispatch=false,slots:Slot[]=[]):Promi
      Number(row.size)>maxUploadBytesForContentType(row.mime)?"Media too large":
      sanitizePublishableBody(i.body)!==i.body?"Review caption formatting":
      i.intent==="x"&&(i.body.length>280||row.mime==="video/mp4")?"Adapt for X":"");
-   const data={...i,digest,block,packageId:batch.id,version:Number(row?.version),target:target?.id??"",binding:check?.binding??""};
+   const data={...i,...(check&&"label" in check&&typeof check.label==="string"&&check.label?{account:check.label}:{}),digest,block,packageId:batch.id,version:Number(row?.version),target:target?.id??"",binding:check?.binding??""};
    return {...data,accountIssue,token:checksum(Buffer.from(JSON.stringify([data,related.length])))};
  });
 }
