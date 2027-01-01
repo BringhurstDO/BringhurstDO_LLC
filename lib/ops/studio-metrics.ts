@@ -1,3 +1,4 @@
+import {postLink} from "./studio-post-link";
 import "server-only";
 import {db} from "./hosted-store";
 import {resolveMetaConfig,findMetaAccount} from "./meta-config";
@@ -10,18 +11,21 @@ import {readXPublicMetrics} from "./x-client";
 import {counts,metaCounts,xCounts,type Counts} from "./studio-metric-values";
 
 type Receipt={token:string;account:string;channel:string;file:string;id:string|null};
-export type StudioResult={channel:string;file:string;title:string;published:string;captured:string|null;values:Counts;url:string|null};
+export type StudioResult={link:string;included:boolean;visits:number|null;signups:number|null;reported:string|null;channel:string;file:string;title:string;published:string;captured:string|null;values:Counts;url:string|null};
 
 export async function studioResults():Promise<StudioResult[]>{
- const rows=await db().query(`select d.item->>'intent' channel,d.item->>'file' file,
+ const rows=await db().query(`select d.digest,d.draft,d.item->>'body' caption,w.visits,w.signups,w.reported_at,d.item->>'intent' channel,d.item->>'file' file,
    left(d.item->>'body',180) title,d.updated published,d.url,m.captured_at captured,m.counts
-   from themela_drafts.delivery d left join lateral (
+   from themela_drafts.delivery d left join themela_drafts.web_totals w on w.delivery_token=d.token left join lateral (
     select counts,captured_at from themela_drafts.post_metrics where delivery_token=d.token
     order by captured_at desc limit 1
-   ) m on true where d.state='Published' and d.item->>'intent' in ('facebook','instagram','x')
+   ) m on true where d.state='Published' and d.item->>'intent' in ('facebook','instagram','x','brand-linkedin','personal-linkedin')
    order by d.updated desc limit 100`);
- return rows.map(r=>({channel:r.channel,file:r.file,title:r.title,published:new Date(r.published).toISOString(),
-   captured:r.captured?new Date(r.captured).toISOString():null,values:counts(r.counts??{}),url:r.url}));
+ return Promise.all(rows.map(async r=>{
+   const link=await postLink(r.digest,r.draft);
+   return {link,included:r.caption.includes(link),visits:r.visits,signups:r.signups,
+   reported:r.reported_at?new Date(r.reported_at).toISOString():null,channel:r.channel,file:r.file,title:r.title,published:new Date(r.published).toISOString(),
+   captured:r.captured?new Date(r.captured).toISOString():null,values:counts(r.counts??{}),url:r.url};}));
 }
 
 async function metaPost(r:Receipt,id:string){

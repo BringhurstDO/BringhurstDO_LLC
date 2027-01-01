@@ -1,5 +1,6 @@
 "use client";
 
+import {postLink,tagHome,trackedHome} from "@/lib/ops/studio-post-link";
 import {reviewQueue,type Delivery,type Slot} from "@/lib/ops/studio-delivery";
 import {StudioHandoff} from "./studio-handoff";
 import {creativeFeedback,reasons} from "@/lib/ops/studio-feedback";
@@ -49,7 +50,10 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
     ?rows.map((_,i)=>i):reviewQueue(pkg.digest,rows,jobs,aside);
   if(dirty&&!visible.includes(selected))visible.push(selected);
   const index=visible.includes(selected)?selected:visible[0]??-1;
+  const [links,setLinks]=useState<Record<string,string>>({});
   const row=rows[index];
+  const link=row&&links[row.draft];
+  const tagged=link?tagHome(row.body,link):row?.body;
   const draft=pkg?.drafts[index];
   const asset=draft?.media[0];
   const multi=pkg?.packageId===carousel;
@@ -84,6 +88,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
       const response=await fetch(url,{cache:"no-store",mode:"same-origin"});
       if(!response.ok)throw Error();
       const saved:RecordRow[]=await response.json();
+      setLinks(Object.fromEntries(await Promise.all(value.drafts.map(async d=>[d.id,await postLink(value.digest,d.id)]))));
       setRows(value.drafts.map(d=>saved.find(s=>s.draft===d.id)??{draft:d.id,body:d.body,choice:"Draft",version:0,note:""}));
       setAside(!!target);setPkg(value);select(Math.max(0,value.drafts.findIndex(d=>d.id===target)));
     }catch{setMessage("Could not verify this package. Refresh and check your session.")}
@@ -112,6 +117,7 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
   }
   async function save(decision:RecordRow=row){
     if(!pkg||busy||historical)return;
+    if(decision.choice==="Keep"&&!multi&&link)decision={...decision,body:tagHome(decision.body,link)};
     if(decision.choice==="Revise"&&!creativeFeedback.safeParse(decision.creativeFeedback??"").success){
       setMessage("Remove sensitive or unsupported material from Creative feedback for Studio. Keep private details in Ops.");return;
     }
@@ -207,6 +213,14 @@ export function HostedStudio({packages,initialRequests,now}:{packages:PackageRow
         {!multi&&<nav>{destinations.filter(k=>visible.some(i=>rows[i].draft===asset+'--'+k)).map(k=><button key={k} disabled={dirty||busy} aria-pressed={row.draft===asset+"--"+k}
           onClick={()=>select(pkg.drafts.findIndex(d=>d.id===asset+"--"+k))}>{intents[k]}</button>)}</nav>}
         <label>Caption<textarea disabled={busy||historical} rows={9} maxLength={5000} value={row.body} onChange={e=>edit({body:e.target.value,choice:"Draft"})}/></label>
+        {!historical&&!multi&&link&&<div className="grid gap-1 text-sm">
+          {row.body.includes(link)?<small>Post tracking link included. Review before sending.</small>:
+           trackedHome.test(row.body)?<button type="button" disabled={busy} onClick={()=>edit({body:row.body.replace(trackedHome,link),choice:"Draft"})}>Correct tracking link</button>:
+           tagged!==row.body&&row.choice!=="Keep"?<small className="break-all">Keep will use this post link {link}</small>:
+           <button type="button" disabled={busy} onClick={()=>edit({body:tagged!==row.body?tagged:row.body.trim()+"\n\n"+link,choice:"Draft"})}>
+             {tagged!==row.body?"Track homepage link":"Add tracked Themela link"}
+           </button>}
+        </div>}
         {issue&&<p>{issue}</p>}
         {!historical&&!multi&&(held||issue)&&row.choice!=="Keep"&&<p>Choose Keep to review the editorial hold before scheduling.</p>}
         <label>Studio revision request

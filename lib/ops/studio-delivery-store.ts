@@ -1,3 +1,4 @@
+import {trackedHome,landing} from "./studio-post-link";
 import "server-only";
 import {db,checksum} from "./hosted-store";
 import {xSinglePostLimit} from "./draft-template";
@@ -47,6 +48,7 @@ export async function offers(digest:string,dispatch=false,slots:Slot[]=[],moving
    const block=existing?.state||i.block||(!config.enabled||config.timeZone!=="America/New_York"?"Scheduler unavailable":
      !process.env.BLOB_READ_WRITE_TOKEN?"Media storage unavailable":!row||!target?"Refresh the proposal":
      accountIssue?accountIssue:occupied?"Time already reserved":
+     trackedHome.test(i.body)&&!i.body.includes(landing+checksum(Buffer.from(digest+":"+i.draft)).slice(0,24))?"Correct the tracking link for this post":
      Number(row.size)>maxUploadBytesForContentType(row.mime)?"Media too large":
      i.intent==="instagram"&&i.body.length>2200?"Shorten the Instagram caption to 2200 characters":
      (i.overrideVersion?reviewedStudioBody(i.body):sanitizePublishableBody(i.body))!==i.body?

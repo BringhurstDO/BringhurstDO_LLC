@@ -1,3 +1,4 @@
+import {trackedHome} from "./studio-post-link";
 import {claimIssue} from "./studio-planning";
 import type {Candidate} from "./studio-handoff";
 export type Offer=Candidate & {overrideVersion?:number;editorialHold?:string;accountIssue?:string;token:string;digest:string;packageId:string;version:number;target:string;binding:string};
@@ -29,7 +30,7 @@ export function editorialReview(item:Candidate,slot:Slot|undefined,version:numbe
   const reason=item.block==="Verify release and claims"
     ?item.asset==="thursday"?"Thursday requires a release check.":"This package is at least 30 days old."
     :"";
-  const guidance=issue&&/https:\/\/themelahealth\.com\/?(?=\s|$)/.test(item.body)
+  const guidance=issue&&(trackedHome.test(item.body)||/https:\/\/themelahealth\.com\/?(?=\s|$)/.test(item.body))
     ?"Review the Themela link and any claims. An override keeps the link in the caption.":issue;
   const editorialHold=[reason,guidance].filter(Boolean).join(" ");
   if(!editorialHold||!slot?.overrideVersion||slot.overrideVersion!==version||slot.draft!==item.draft)

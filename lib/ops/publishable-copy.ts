@@ -1,3 +1,4 @@
+import {trackedHome} from "./studio-post-link";
 /** Internal-only defaults — never include in publishable `body`. */
 export const DEFAULT_PACKAGE_OPERATOR_NOTES = [
   "Ops content package record.",
@@ -163,7 +164,7 @@ export function draftHasLegacyTemplateArtifacts(body: string) {
 // Validate the rest of the caption with the ordinary publishing rules.
 // Permit one standalone homepage URL, including before a disclosure.
 export function reviewedStudioBody(body:string){
-  const link=/(?<!\S)https:\/\/themelahealth\.com\/?(?=\s|$)/;
+  const link=trackedHome.test(body)?trackedHome:/(?<!\S)https:\/\/themelahealth\.com\/?(?=\s|$)/;
   const masked=body.replace(link,"Themela homepage");
   if(masked!==body && body.replace(link,"").trim() &&
      sanitizePublishableBody(masked)===masked && !containsPublishableArtifact(masked))return body;
