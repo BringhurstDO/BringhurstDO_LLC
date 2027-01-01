@@ -1,3 +1,5 @@
+import {studioResults} from "@/lib/ops/studio-metrics";
+import {StudioPerformance} from "../_components/studio-performance";
 import {BrowserCharts} from "../_components/content-library";
 import {selectedProduct} from "../product";
 import {productView} from "@/lib/ops/product-view";
@@ -70,6 +72,7 @@ export default async function OpsMetricsPage() {
   const product=await selectedProduct();
   const records=productView(allRecords,product);
   const storageIsDatabase = source === "database";
+  const studio=storageIsDatabase&&(product==="all"||product==="syncsoap")?await studioResults().catch(()=>null):undefined;
   const socialPerformanceRows = buildSocialPerformanceRows(allRecords);
   const weeklySocialScorecard = storageIsDatabase
     ? buildWeeklySocialScorecard(records)
@@ -87,8 +90,9 @@ export default async function OpsMetricsPage() {
       />
 
       <div className={`${opsShellClass} grid gap-6 py-6`}>
+        {studio!==undefined&&<StudioPerformance rows={studio}/>}
         {storageIsDatabase ? (
-          <SocialPerformancePanel initialRows={socialPerformanceRows}
+          <SocialPerformancePanel title="Content packages and LinkedIn imports" initialRows={socialPerformanceRows}
             scopedDrafts={product==="all"?undefined:records.flatMap(r=>r.platformDrafts.map(d=>JSON.stringify([r.contentPackage.id,d.id])))}/>
         ) : databasePersistenceConfigured()?<p role="alert">Social performance is unavailable. Try reloading.</p>:<BrowserCharts product={product}/>}
         {weeklySocialScorecard&&<WeeklySocialScorecardSection scorecard={weeklySocialScorecard}/>}

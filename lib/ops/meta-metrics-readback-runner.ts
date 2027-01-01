@@ -1,4 +1,5 @@
 import "server-only";
+import {refreshStudio} from "./studio-metrics";
 
 import {
   lookupFacebookPostInsights,
@@ -245,8 +246,14 @@ export async function runScheduledMetaMetricsReadback({
     await adapter.saveContentPackages(records);
   }
 
+  const studio=await refreshStudio("meta",lookbackDays).catch(()=>({
+    candidateCount:0,updatedCount:0,errors:["Studio metrics unavailable."]
+  }));
+  errors.push(...studio.errors);
+  updatedCount+=studio.updatedCount;
+
   return {
-    candidateCount: candidates.length,
+    candidateCount: candidates.length+studio.candidateCount,
     emptyInsightCount,
     errorCount: errors.length,
     errors,

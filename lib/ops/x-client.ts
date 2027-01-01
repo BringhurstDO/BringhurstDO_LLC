@@ -268,13 +268,13 @@ function metricNumber(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-export async function lookupXPostMetrics({
+export async function readXPublicMetrics({
   accessToken,
   tweetIds,
 }: {
   accessToken: string;
   tweetIds: string[];
-}): Promise<XPostMetric[]> {
+}) {
   if (tweetIds.length === 0) {
     return [];
   }
@@ -304,7 +304,11 @@ export async function lookupXPostMetrics({
     }>;
   };
 
-  return (json.data ?? [])
+  return json.data ?? [];
+}
+
+export async function lookupXPostMetrics(input:{accessToken:string;tweetIds:string[]}):Promise<XPostMetric[]> {
+  return (await readXPublicMetrics(input))
     .filter((item) => item.id)
     .map((item) => {
       const metrics = item.public_metrics ?? {};

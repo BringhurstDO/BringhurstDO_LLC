@@ -45,13 +45,13 @@ async function fetchInsightMetric(input: {
 }): Promise<InsightsMetricRow | null> {
   const url = new URL(`${META_GRAPH_URL}/${input.objectId}/insights`);
   url.searchParams.set("metric", input.metric);
-  url.searchParams.set("access_token", input.accessToken);
+
 
   if (input.period) {
     url.searchParams.set("period", input.period);
   }
 
-  const response = await fetch(url.toString(), { method: "GET" });
+  const response = await fetch(url.toString(), { method: "GET", cache:"no-store", headers:{Authorization:"Bearer "+input.accessToken}, signal:AbortSignal.timeout(8000) });
   const text = await response.text();
 
   if (!response.ok) {
@@ -75,7 +75,7 @@ async function fetchInsightMetric(input: {
   return row ?? null;
 }
 
-async function fetchInsightMetrics(input: {
+export async function fetchInsightMetrics(input: {
   accessToken: string;
   metrics: string[];
   objectId: string;

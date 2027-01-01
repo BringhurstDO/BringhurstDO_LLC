@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {counts,metaCounts,xCounts} from "../lib/ops/studio-metric-values";
+assert.deepEqual(counts({views:0,reach:null,comments:"3",shares:-1}),{views:0});
+assert.deepEqual(metaCounts({views:10,reach:7,likes:2,saved:0},true),{views:10,reach:7,reactions:2,saves:0});
+assert.deepEqual(metaCounts({post_reactions_by_type_total:{like:3,love:1},post_activity_by_action_type:{share:1},post_total_media_view_unique:9},false),{reach:9,reactions:4,shares:1});
+assert.deepEqual(xCounts({like_count:1,quote_count:2,retweet_count:3,impression_count:0}),{reactions:1,quotes:2,shares:3,impressions:0});
+assert.deepEqual(metaCounts({},true),{});
+assert.deepEqual(metaCounts({},false),{});
+assert.deepEqual(xCounts({}),{});
+console.log("Studio metric mapping and missing values passed");

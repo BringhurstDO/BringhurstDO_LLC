@@ -1,4 +1,5 @@
 import "server-only";
+import {refreshStudio} from "./studio-metrics";
 
 import { createDatabaseOpsPersistenceAdapter } from "@/lib/ops/persistence-db";
 import { opsDashboardData } from "@/lib/ops/mock-data";
@@ -191,8 +192,14 @@ export async function runScheduledXMetricsReadback({
     await adapter.saveContentPackages(records);
   }
 
+  const studio=await refreshStudio("x",28).catch(()=>({
+    candidateCount:0,updatedCount:0,errors:["Studio metrics unavailable."]
+  }));
+  errors.push(...studio.errors);
+  updatedCount+=studio.updatedCount;
+
   return {
-    candidateCount: candidates.length,
+    candidateCount: candidates.length+studio.candidateCount,
     errorCount: errors.length,
     errors,
     lookbackDays,

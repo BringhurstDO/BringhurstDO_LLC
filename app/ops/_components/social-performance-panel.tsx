@@ -1,5 +1,6 @@
 "use client";
 
+import {useRouter} from "next/navigation";
 import { useCallback, useState } from "react";
 import { BarChart3, RefreshCw, Upload } from "lucide-react";
 
@@ -79,6 +80,7 @@ export function SocialPerformancePanel({
   showRefresh = true,
   title = "Social post performance",
 }: SocialPerformancePanelProps) {
+  const router=useRouter();
   const [allRows, setRows] = useState(initialRows);
   const allowed=scopedDrafts?new Set(scopedDrafts):null;
   const rows=allowed?allRows.filter(r=>allowed.has(JSON.stringify([r.contentPackageId,r.draftId]))):allRows;
@@ -123,6 +125,7 @@ export function SocialPerformancePanel({
         throw new Error(payload.error ?? "X metrics refresh failed.");
       }
 
+      router.refresh();
       const nextRows = await reloadPerformanceRows(onRowsChange);
 
       if (nextRows) {
@@ -168,6 +171,7 @@ export function SocialPerformancePanel({
         throw new Error(payload.error ?? "Meta metrics refresh failed.");
       }
 
+      router.refresh();
       const nextRows = await reloadPerformanceRows(onRowsChange);
 
       if (nextRows) {
@@ -355,7 +359,7 @@ export function SocialPerformancePanel({
 
   return (
     <>
-    <PerformanceCharts rows={rows} source="Shared database"/>
+    <PerformanceCharts rows={rows} source="Content packages and imports"/>
     <OpsPanel
       actions={
         <div className="flex flex-wrap items-center gap-2">
